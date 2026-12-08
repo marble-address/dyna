@@ -1,13 +1,1 @@
-{
-  "name": "الديانة – عنوان الرخام",
-  "short_name": "الديانة",
-  "display": "standalone",
-  "background_color": "#065A36",
-  "theme_color": "#065A36",
-  "dir": "rtl",
-  "lang": "ar",
-  "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
-  ]
-}
+{"name":"الديانة – عنوان الرخام","short_name":"الديانة","start_url":"./","scope":"./","display":"standalone","background_color":"#065A36","theme_color":"#065A36","dir":"rtl","lang":"ar","icons":[{"src":"/dyna/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/dyna/icon-512.png","sizes":"512x512","type":"image/png"}]}
