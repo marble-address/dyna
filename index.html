@@ -112,7 +112,7 @@
   .g4 b{color:var(--g)}
   .gps{background:var(--lg);color:var(--g);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px}
   .gps.w{background:#FFF3CC;color:var(--yel)}.gps.r{background:#F9DCDC;color:var(--red)}
-  .map{height:240px;border-radius:12px;border:1px solid var(--bd);background:var(--beige);margin-bottom:10px;z-index:0}
+  .map{height:240px;border-radius:12px;border:1px solid var(--bd);background:#ece8e1;margin-bottom:10px;z-index:0}
   .map.s{height:150px}
   .tl{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:4px 12px}
   .tl div{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--beige);font-size:13px;align-items:center}
@@ -244,7 +244,7 @@ function gsr(){
   return p;
 }
 window.google={script:{get run(){return gsr()}}};
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');const T0=Date.now();navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='updated'){if(Date.now()-T0<8000&&!sessionStorage.getItem('dyna_rl')){sessionStorage.setItem('dyna_rl','1');location.reload()}}})}catch(e){}}
 const BASE = String(K).split('~')[0];
 let D = null, VIEW = null, FS = 'الكل', FT = 'الكل', SEL = {};
 const TYPES = ['مشتريات','مبيعات','مرتجعات'];
@@ -722,14 +722,14 @@ function upVideo(q,fin){
 function loadLeaflet(cb){
   if(window.L&&window._lcss)return cb(); if(window._lq){_lq.push(cb);return} window._lq=[cb];
   let n=0;const go=()=>{if(++n<2)return;const q=_lq;window._lq=null;window._lcss=1;q.forEach(f=>{try{f()}catch(e){}})};
-  const c=document.createElement('link');c.rel='stylesheet';c.href='https:\/\/cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';c.onload=go;c.onerror=go;document.head.appendChild(c);
-  const sc=document.createElement('script');sc.src='https:\/\/cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';sc.onload=go;sc.onerror=()=>{window._lq=null};document.head.appendChild(sc);
+  const c=document.createElement('link');c.rel='stylesheet';c.crossOrigin='anonymous';c.href='https:\/\/cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';c.onload=go;c.onerror=go;document.head.appendChild(c);
+  const sc=document.createElement('script');sc.crossOrigin='anonymous';sc.src='https:\/\/cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';sc.onload=go;sc.onerror=()=>{window._lq=null};document.head.appendChild(sc);
 }
 function mkMap(el,key){
   if(LMAP[key]){try{LMAP[key].remove()}catch(e){}}
   const m=L.map(el,{zoomControl:true,attributionControl:true});
-  const t=L.tileLayer('https:\/\/{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(m);
-  let bad=0;t.on('tileerror',()=>{if(++bad===4){m.removeLayer(t);L.tileLayer('https:\/\/{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m)}});
+  const t=L.tileLayer('https:\/\/{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',crossOrigin:true,attribution:'© OpenStreetMap © CARTO'}).addTo(m);
+  let bad=0;t.on('tileerror',()=>{if(++bad===4){m.removeLayer(t);L.tileLayer('https:\/\/{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,attribution:'© OpenStreetMap'}).addTo(m)}});
   [150,500,1200].forEach(ms=>setTimeout(()=>{try{m.invalidateSize()}catch(e){}},ms));
   LMAP[key]=m; return m;
 }
@@ -757,7 +757,16 @@ function loadRoute(d){
   if(!RTIMER)RTIMER=setInterval(routeTick,30000);
 }
 // تجهيز خط السير والخريطة في الخلفية أول ما التطبيق يفتح (للمدير والمتابعة)
-function prefetchRoute(){try{if(!(UP().view))return;rFetch(D.today);setTimeout(()=>loadLeaflet(()=>{}),1500)}catch(e){}}
+function prefetchRoute(){try{if(!(UP().view))return;rFetch(D.today,r=>setTimeout(()=>warmTiles(r),800))}catch(e){}}
+// بنحمّل صور الخريطة لمنطقة خط السير في الخلفية عشان لما تفتح الصفحة تلاقيها جاهزة
+function warmTiles(r){loadLeaflet(()=>{try{
+  if(VIEW==='route')return;
+  const pts=(r&&r.pts||[]).filter(p=>p.la!=='').map(p=>[p.la,p.lo]);
+  const el=document.createElement('div');el.style.cssText='position:fixed;left:-3000px;top:0;width:'+Math.min(innerWidth,500)+'px;height:240px';document.body.appendChild(el);
+  const m=mkMap(el,'warm');
+  if(pts.length>1)m.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length)m.setView(pts[0],16);else m.setView([24.7136,46.6753],11);
+  setTimeout(()=>{try{m.remove()}catch(e){}el.remove();delete LMAP.warm},7000);
+}catch(e){}})}
 let RMAP=null,RLG=null,RTRUCK=null,RFIT=false,RTIMER=null;
 function renderRoute(live){
   const r=RDATA; if(!r)return;
