@@ -269,6 +269,10 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
+const APPV='v26';
+// حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
+let SAFE_ERR=0;
+function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function mName(m){const p=m.split('-');return MONTHS[+p[1]-1]+' '+p[0]}
@@ -305,14 +309,14 @@ function load(){
 }
 function setData(r){
   D=r; if(r.msg) toast(r.msg);
-  $('who').textContent=D.user.name+' – '+D.user.role+(D.test?' (تجربة)':'');
+  $('who').textContent=D.user.name+' – '+D.user.role+(D.test?' (تجربة)':'')+' · '+APPV;
   $('tbar').style.display=(D.test&&D.user.admin)?'flex':'none';
   if(D.test&&D.user.admin) $('tbar').innerHTML='🛠️ جرّب كـ: '+['مدير','سائق','مستودع','مالية','متابعة'].map(r=>`<button class="${D.user.role===r?'on':''}" onclick="asRole('${r}')">${r}</button>`).join('');
-  buildNav(); renderStats(); fillMonths(); renderList(); renderApp(); renderAcc();
-  if(UP().act){renderAttTop();if(VIEW==='unl'&&$('modal').style.display!=='flex')renderUnl();if(present()){startWatch();nativeTrack(1)}}
-  if(!VIEW||(DRV()&&VIEW==='add')) show(DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc')));
-  if(VIEW==='unl'&&$('modal').style.display!=='flex')renderUnl();
-  if(D.user.perms.add && !$('formBox').dataset.ready){renderForm($('formBox'),null);$('formBox').dataset.ready=1}
+  safe(buildNav,'القايمة'); safe(renderStats,'الأرقام'); safe(fillMonths,'الشهور'); safe(renderList,'الردود'); safe(renderApp,'الاعتماد'); safe(renderAcc,'الحساب');
+  if(UP().act){safe(renderAttTop,'البصمة');safe(()=>{if(present()){startWatch();nativeTrack(1)}},'الموقع')}
+  if(!VIEW||(DRV()&&VIEW==='add')) safe(()=>show(DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'))),'الفتح');
+  else if(VIEW==='unl'&&$('modal').style.display!=='flex')safe(renderUnl,'اليوم');
+  if(D.user.perms.add && !$('formBox').dataset.ready)safe(()=>{renderForm($('formBox'),null);$('formBox').dataset.ready=1},'الفورم');
 }
 
 /* ---------- الإحصائيات ---------- */
@@ -340,7 +344,7 @@ function buildNav(){
   $('nav').innerHTML=b.map(x=>`<button id="n-${x[0]}" onclick="show('${x[0]}')"><i>${x[1]}</i>${x[2]}</button>`).join('');
   if(VIEW) markNav();
 }
-function show(v){if(DRV()&&v==='add')v='unl';if(!$('n-'+v)&&v!=='add')v=DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'));VIEW=v;document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));$('v-'+v).classList.add('on');$('stats').style.display=(v==='unl'||v==='route')?'none':'';markNav();window.scrollTo(0,0);if(v==='unl')renderUnl();if(v==='route'){renderRouteDays();loadRoute(RDATE||D.today)}}
+function show(v){if(DRV()&&v==='add')v='unl';if(!$('n-'+v)&&v!=='add')v=DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'));VIEW=v;document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));$('v-'+v).classList.add('on');$('stats').style.display=(v==='unl'||v==='route')?'none':'';markNav();window.scrollTo(0,0);if(v==='unl')safe(renderUnl,'اليوم');if(v==='route')safe(()=>{renderRouteDays();loadRoute(RDATE||D.today)},'خط السير')}
 function markNav(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id==='n-'+VIEW))}
 
 /* ---------- فورم التسجيل / التعديل ---------- */
@@ -658,7 +662,7 @@ let PMODAL=false;
 function stpHtml(st){const i={'':0,'في الطريق':1,'وصل':2,'تم التنزيل':3}[st||'']||0;return `<div class="stp">${['اتسجل','في الطريق','وصل','اتنزّل'].map((n,j)=>`<div class="${j<=i?'on':''}"><i></i>${n}</div>`).join('')}</div>`}
 function renderUnl(){
   if(!UP().act)return;
-  renderAtt(); renderUpq();
+  safe(renderAtt,'البصمة'); safe(renderUpq,'الرفع');
   if($('newTrip'))$('newTrip').style.display=D.user.perms.add?'':'none';
   const ts=todayTrips();
   const dn=ts.filter(t=>uRec(t.id).st==='تم التنزيل').length;
@@ -669,7 +673,7 @@ function renderUnl(){
   if(openId&&(!PROOF||PROOF.id!==openId))PROOF={id:openId,pos:LASTPOS,inline:1};
   if(!openId&&PROOF&&PROOF.inline)PROOF=null;
   const order=ts.slice().sort((a,b)=>{const w=x=>({'وصل':0,'في الطريق':1,'':2,'تم التنزيل':3})[uRec(x.id).st||''];return w(a)-w(b)});
-  $('unlList').innerHTML=order.map(t=>{
+  $('unlList').innerHTML=order.map(t=>{try{
     const r=uRec(t.id), s=UST[r.st]||UST[''], cus=r.cus||t.to, id=esc(t.id);
     const times=[r.sAt?'تحرك '+hm(r.sAt):'',r.aAt?'وصل '+hm(r.aAt):'',r.dAt?'نزّل '+hm(r.dAt):''].filter(String).join(' – ');
     const head=`<div class="hd"><b>${esc(t.from)} ← <span class="cus" onclick="openCus('${esc(cus)}')">${esc(t.to)}</span></b><span class="ust ${s[1]}">${s[0]}</span></div>
@@ -681,7 +685,7 @@ function renderUnl(){
     else if(r.st==='وصل'&&t.id===openId) body=proofInline(t);
     else body=`<button class="ubtn" onclick="openProof('${id}')">كمّل إثبات التنزيل</button>`;
     return `<div class="ucard ${r.st&&r.st!=='تم التنزيل'?'go':''}">${head}${stpHtml(r.st)}${body}</div>`;
-  }).join('');
+  }catch(e){try{console.error('card',t&&t.id,e)}catch(x){}return `<div class="ucard"><b>${esc(t&&t.so||t&&t.id||'رد')}</b> – ${esc(t&&t.to||'')}<div style="font-size:12px;color:#999;margin-top:4px">الكارت ده ما اتعرضش – دوس ↻</div></div>`}}).join('');
 }
 // الإثبات + قفل الرد جوه نفس الكارت
 function proofInline(t){
