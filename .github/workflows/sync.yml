@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       dir:
-        description: 'الفولدر (v2 للتجربة، root للنسخة الرسمية)'
+        description: 'v2 = test, root = official'
         default: 'v2'
 permissions:
   contents: write
@@ -11,27 +11,29 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: pull page files from Apps Script
+      - name: pull page files from Apps Script and save them
         env:
           EXEC: https://script.google.com/macros/s/AKfycby0ufRAhJ41_ji2XBdV1DqCKGYnPIw7iuoWTj6wu9bfbTwDd6NyZUAkS2mN7-n0z6M/exec
           DIR: ${{ inputs.dir }}
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          D="$DIR"; [ "$D" = "root" ] && D=""
-          curl -sSL -X POST -H "Content-Type: text/plain" -d "{\"asset\":\"web\",\"dir\":\"$D\"}" "$EXEC" -o w.json
-          python3 -c "
-          import json,base64,os
-          j=json.load(open('w.json'))
+          python3 - <<'PY'
+          import json, os, urllib.request
+          d = os.environ['DIR']; d = '' if d == 'root' else d
+          body = json.dumps({'asset': 'web', 'dir': d}).encode()
+          j = json.load(urllib.request.urlopen(urllib.request.Request(os.environ['EXEC'], data=body, headers={'Content-Type': 'text/plain'})))
           assert j.get('ok'), j
-          for p,b in j['files'].items():
-              d=os.path.dirname(p)
-              if d: os.makedirs(d,exist_ok=True)
-              open(p,'wb').write(base64.b64decode(b))
-              print('wrote',p)
-          "
-          rm -f w.json
-          git config user.name "dyna-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "sync web ($DIR)" || exit 0
-          git push
+          H = {'Authorization': 'Bearer ' + os.environ['TOKEN'], 'Accept': 'application/vnd.github+json'}
+          api = 'https://api.github.com/repos/' + os.environ['REPO'] + '/contents/'
+          for p, b in j['files'].items():
+              sha = None
+              try:
+                  sha = json.load(urllib.request.urlopen(urllib.request.Request(api + p, headers=H)))['sha']
+              except Exception:
+                  pass
+              data = {'message': 'sync web: ' + p, 'content': b}
+              if sha: data['sha'] = sha
+              r = urllib.request.Request(api + p, data=json.dumps(data).encode(), headers=H, method='PUT')
+              print(p, urllib.request.urlopen(r).status)
+          PY
