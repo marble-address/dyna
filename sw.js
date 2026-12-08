@@ -1,5 +1,5 @@
 // الديانة: الصفحة والخريطة بيفتحوا فورًا من التليفون، والجديد بيتحدّث في الخلفية
-const C = 'dyna-v3', T = 'dyna-tiles-v1';
+const C = 'dyna-v4', T = 'dyna-tiles-v2';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', './logo.png', './manifest.json']).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== T).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 let trimAt = 0;
