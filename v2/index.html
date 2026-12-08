@@ -214,13 +214,26 @@ if(!K){
   throw new Error('no code');
 }
 // نفس شكل google.script.run بس بـ fetch (أسرع وما يحتاجش صفحة جوجل)
-async function rpc(fn,args){
+// الطلبات الصغيرة بتروح بطريقة JSONP (شغالة على الآيفون والأندرويد من غير مشاكل)، والكبيرة (صور/فيديو) بـ POST
+function jsonp(fn,args){return new Promise((res,rej)=>{
+  const cb='__cb'+Date.now()+Math.floor(Math.random()*1e5), s=document.createElement('script');
+  const t=setTimeout(()=>{done();rej(new Error('النت بطيء – جرّب تاني'))},25000);
+  function done(){clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()}
+  window[cb]=j=>{done();j&&j.ok?res(j.r):rej(new Error((j&&j.err)||'حصل خطأ'))};
+  s.onerror=()=>{done();rej(new Error('تعذّر الاتصال – اتأكد من النت'))};
+  s.src=EXEC+'?fn='+encodeURIComponent(fn)+'&args='+encodeURIComponent(JSON.stringify(args))+'&cb='+cb+'&_='+Date.now();
+  document.head.appendChild(s);
+})}
+async function post(fn,args){
+  const ac=window.AbortController?new AbortController():null, t=setTimeout(()=>ac&&ac.abort(),90000);
   let r;
-  try{ r=await fetch(EXEC,{method:'POST',body:JSON.stringify({fn:fn,args:args})}) }catch(e){ throw new Error('تعذّر الاتصال – اتأكد من النت') }
+  try{ r=await fetch(EXEC,{method:'POST',body:JSON.stringify({fn:fn,args:args}),signal:ac?ac.signal:undefined}) }catch(e){ clearTimeout(t); throw new Error('تعذّر الاتصال – اتأكد من النت') }
+  clearTimeout(t);
   let j; try{ j=await r.json() }catch(e){ throw new Error('السيرفر ما ردّش صح – جرّب تاني') }
   if(!j.ok) throw new Error(j.err||'حصل خطأ');
   return j.r;
 }
+function rpc(fn,args){ return encodeURIComponent(JSON.stringify(args)).length<6000 ? jsonp(fn,args) : post(fn,args) }
 function gsr(){
   const h={};
   const p=new Proxy({},{get(_,name){
