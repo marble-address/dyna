@@ -106,6 +106,24 @@
   .closer .t{font-size:13px;color:var(--g);font-weight:bold;margin-bottom:7px}
   .mini{display:flex;align-items:center;gap:8px;margin-top:6px}.mini .ths{margin:0}
   .mini button{border:1px solid var(--bd);background:#fff;color:var(--g);border-radius:9px;padding:7px 10px;font-size:12px;font-family:Arial;flex:0 0 auto}
+  .jt{margin-top:10px;position:relative;padding-right:4px}
+  .jt .js{border:0;margin:0;display:flex;gap:10px;position:relative;padding-bottom:10px}
+  .jt .js:last-child{padding-bottom:0}
+  .jt .js:before{content:'';position:absolute;right:8px;top:18px;bottom:-2px;width:2px;background:#E3DAC0}
+  .jt .js:last-child:before{display:none}
+  .jt .js.on:before{background:var(--g)}
+  .jt .jd{width:18px;height:18px;border-radius:50%;flex:0 0 18px;background:#fff;border:2px solid #D8CDAA;margin-top:1px;font-size:10px;color:#fff;display:flex;align-items:center;justify-content:center}
+  .jt .js.on .jd{background:var(--g);border-color:var(--g)}
+  .jt .js.now .jd{background:#fff;border-color:var(--gold);box-shadow:0 0 0 3px #F4E9C8}
+  .jt .jx{flex:1;font-size:13px;color:#999;line-height:1.35}
+  .jt .js.on .jx,.jt .js.now .jx{color:#222}
+  .jt .jx b{font-weight:normal;color:var(--g)}
+  .jt .jx .sm{display:block;font-size:11px;margin-top:1px;color:#888}
+  .jt .jm{font-size:12px;color:#666;white-space:nowrap}
+  .jt{border:0;background:none}
+  .jt .jx,.jt .jm{border:0}
+  .jt .js.bad .jd{background:var(--red);border-color:var(--red)}
+  .jt .ex .jx{font-size:12px;color:#666}
   .ucard{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
   .ucard.go{border:1.5px solid var(--gold)}
   .ucard .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -269,7 +287,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v28';
+const APPV='v29';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -512,8 +530,8 @@ function openTrip(id){
    <div class="card"><div class="r1" style="font-size:17px;font-weight:bold">${esc(t.from)} ← ${esc(t.to)}</div>
    <div class="hist">${t.type} | ${t.kind} | ${t.count} رد × ${t.price===''?'؟':t.price} = <b>${num(t.amount)} ريال</b><br>
    ${t.so?'SO: '+esc(t.so)+'<br>':''}${t.notes?'ملاحظات: '+esc(t.notes)+'<br>':''}
-   الحالة: <span class="tag s-${t.status}">${t.status}</span><br>
-   سجّله: ${esc(t.by)} ${esc(t.at)}<br>${t.appBy?'اعتمده: '+esc(t.appBy)+' '+esc(t.appAt)+'<br>':''}${t.payId?'رقم الصرف: '+esc(t.payId):''}</div></div>`;
+   الحالة: <span class="tag s-${t.status}">${t.status}</span></div>
+   ${safe(()=>tripSteps(t),'السجل')||''}</div>`;
   if(p.approve&&t.status==='جديد') h+=`<div class="act"><button class="ok" onclick="setSt(['${esc(t.id)}'],'معتمد')">✅ اعتماد</button><button class="no" onclick="rejectOne('${esc(t.id)}')">✖ رفض</button></div>`;
   if(p.approve&&(t.status==='معتمد'||t.status==='مرفوض')) h+=`<div class="act"><button onclick="setSt(['${esc(t.id)}'],'جديد')">↩ رجّعه جديد</button></div>`;
   if(canEdit(t)) h+=`<div class="act"><button onclick="editTrip('${esc(t.id)}')">✏️ تعديل</button>${canDel(t)?`<button class="no" onclick="delTrip('${esc(t.id)}')">🗑 مسح</button>`:''}</div>`;
@@ -676,14 +694,14 @@ function renderUnl(){
     const r=uRec(t.id), s=UST[r.st]||UST[''], cus=r.cus||t.to, id=esc(t.id);
     const times=[r.sAt?'تحرك '+hm(r.sAt):'',r.aAt?'وصل '+hm(r.aAt):'',r.dAt?'نزّل '+hm(r.dAt):''].filter(String).join(' – ');
     const head=`<div class="hd"><b>${esc(t.from)} ← <span class="cus" onclick="openCus('${esc(cus)}')">${esc(t.to)}</span></b><span class="ust ${s[1]}">${s[0]}</span></div>
-      <div class="r2" style="font-size:12px;color:#666;margin-top:4px"><b style="color:var(--g)">${esc(t.so)}</b> – ${t.type} – ${t.count} رد${t.kind==='خارجي'?' خارجي':''} = ${num(t.amount)} ريال${t.date!==D.today?' – '+dName(t.date):''}${times?' – '+times:''}</div>`;
-    if(r.st==='تم التنزيل') return `<div class="ucard">${head}${flagHtml(r)}<div class="mini">${thumbsHtml(r,false)||'<span style="font-size:12px;color:#999;flex:1">من غير صور</span>'}<span style="flex:1"></span><button onclick="openProof('${id}')">+ صورة / ملاحظة</button></div></div>`;
+      <div class="r2" style="font-size:12px;color:#666;margin-top:4px"><b style="color:var(--g)">${esc(t.so)}</b> – ${t.type} – ${t.count} رد${t.kind==='خارجي'?' خارجي':''} = ${num(t.amount)} ريال${t.date!==D.today?' – '+dName(t.date):''}</div>`;
+    if(r.st==='تم التنزيل') return `<div class="ucard">${head}${safe(()=>tripSteps(t),'السجل')||''}${flagHtml(r)}<div class="mini">${thumbsHtml(r,false)||'<span style="font-size:12px;color:#999;flex:1">من غير صور</span>'}<span style="flex:1"></span><button onclick="openProof('${id}')">+ صورة / ملاحظة</button></div></div>`;
     let body='';
     if(!r.st) body=`<button class="ubtn o" onclick="uStart('${id}')">بدء التحرك</button>`;
     else if(r.st==='في الطريق') body=`${thumbsHtml(r,false)}<button class="ubtn" onclick="uArrive('${id}')">وصلت – صوّر التنزيل</button>`;
     else if(r.st==='وصل'&&t.id===openId) body=proofInline(t);
     else body=`<button class="ubtn" onclick="openProof('${id}')">كمّل إثبات التنزيل</button>`;
-    return `<div class="ucard ${r.st&&r.st!=='تم التنزيل'?'go':''}">${head}${stpHtml(r.st)}${body}</div>`;
+    return `<div class="ucard ${r.st&&r.st!=='تم التنزيل'?'go':''}">${head}${safe(()=>tripSteps(t),'السجل')||''}${body}</div>`;
   }catch(e){try{console.error('card',t&&t.id,e)}catch(x){}return `<div class="ucard"><b>${esc(t&&t.so||t&&t.id||'رد')}</b> – ${esc(t&&t.to||'')}<div style="font-size:12px;color:#999;margin-top:4px">الكارت ده ما اتعرضش – دوس ↻</div></div>`}}).join('');
 }
 // الإثبات + قفل الرد جوه نفس الكارت
@@ -986,6 +1004,25 @@ function autoOutTick(){
 }
 setInterval(autoOutTick,60000);
 function resetCusLoc(name){if(!confirm('تمسح موقع العميل المحفوظ؟'))return;const cs=UD().cus||{};if(cs[name]){cs[name].lat='';cs[name].lng=''}closeM();toast('اتمسح – هيتحفظ من التنزيل الجاي');bg('apiCusResetLoc',[name])}
+
+/* v29: سجل خطوات الرد – مين عمل إيه وإمتى، فوق بعضه */
+function tlHtml(steps){return `<div class="jt">${steps.map(x=>`<div class="js ${x.c||''}"><span class="jd">${x.c==='on'?'✓':(x.c==='bad'?'✕':'')}</span><div class="jx">${x.t}${x.s?`<span class="sm">${x.s}</span>`:''}</div><span class="jm">${x.tm||''}</span></div>`).join('')}</div>`}
+function tmOf(s,d){if(!s)return '';const day=s.slice(0,10);return hm(s)+(d&&day&&day!==d?' · '+(+day.slice(8))+'/'+(+day.slice(5,7)):'')}
+function tripSteps(t){
+  const r=uRec(t.id), w=x=>`<b>${esc(x)}</b>`, st=[];
+  st.push({c:'on',t:'اتسجل – '+w(t.by==='استيراد'?'استيراد':t.by),tm:tmOf(t.at,t.date)});
+  if(t.status==='مرفوض')st.push({c:'bad',t:'رفضه – '+w(t.appBy||'—'),tm:tmOf(t.appAt,t.date)});
+  else if(t.status==='معتمد'||t.status==='مدفوع')st.push({c:'on',t:'اعتمده – '+w(t.appBy||'—'),tm:tmOf(t.appAt,t.date)});
+  else st.push({c:'now',t:'بانتظار اعتماد أكرم'});
+  const S=r.st||'', go=S==='في الطريق', ar=S==='وصل', dn=S==='تم التنزيل';
+  st.push({c:r.sAt?(go?'now':'on'):'',t:'اتحمّل وبدأ التحرك',s:r.sAt?(go?'في الطريق دلوقتي':'من '+esc(t.from)):'',tm:tmOf(r.sAt,t.date)});
+  st.push({c:r.aAt?(ar?'now':'on'):'',t:'وصل عند العميل',s:r.aAt?(r.dist!==''&&r.dist!==undefined?'على بعد '+num(r.dist)+' م من موقع العميل':(ar?'بانتظار التنزيل':'')):'',tm:tmOf(r.aAt,t.date)});
+  const np=(r.ph||[]).length, nv=(r.vid||[]).length;
+  st.push({c:dn?'on':'',t:'اتنزّل'+(dn&&r.by?' – '+w(r.by):''),s:dn?([np?np+' صورة':'',nv?nv+' فيديو':''].filter(String).join(' + ')||'من غير صور'):'',tm:dn?tmOf(r.dAt,t.date):''});
+  if(t.payId){const p=(D.pays||[]).find(x=>x.id===t.payId)||{};st.push({c:'on',t:'اتصرف – '+w(p.by||'المالية'),s:'رقم الصرف '+esc(t.payId),tm:tmOf(p.at,t.date)})}
+  ((UD().logs||{})[t.id]||[]).forEach(l=>st.push({c:'on ex',t:esc(l.a)+' – '+w(l.by),s:esc(l.d||''),tm:tmOf(l.t,t.date)}));
+  return tlHtml(st);
+}
 
 load();
 </script>
