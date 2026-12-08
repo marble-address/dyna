@@ -1,0 +1,35 @@
+name: dyna-apk
+on:
+  push:
+    paths: ['android.b64', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: apk, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: build
+        env: { VCODE: '${{ github.run_number }}' }
+        run: |
+          tr -d "\n\r " < android.b64 | base64 -d | tar xJ
+          gradle -p android assembleRelease --no-daemon --stacktrace
+          cp android/app/build/outputs/apk/release/app-release.apk dyna.apk
+          rm -rf android
+      - name: publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "تطبيق الديانة" --notes "أحدث نسخة من تطبيق الديانة للأندرويد"
+          gh release upload apk dyna.apk --clobber
+          git config user.name "dyna-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dyna.apk
+          git commit -m "dyna.apk build ${{ github.run_number }}" || exit 0
+          git pull --rebase
+          git push
