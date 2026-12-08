@@ -276,8 +276,9 @@ function mergeLocal(r){
   }catch(e){}
   return r;
 }
+let PREF=false;
 function fresh(n,first){
-  google.script.run.withSuccessHandler(r=>{busy(false);saveInit(r);setData(mergeLocal(r))})
+  google.script.run.withSuccessHandler(r=>{busy(false);saveInit(r);setData(mergeLocal(r));if(!PREF){PREF=true;prefetchRoute()}})
     .withFailureHandler(e=>{if(n<3)setTimeout(()=>fresh(n+1,first),1200*(n+1));else{busy(false);if(first)toast('النت ضعيف – اسحب لتحت أو دوس ↻',true)}})
     .apiInit(K);
 }
@@ -742,7 +743,21 @@ function renderRouteDays(){
   $('rDays').innerHTML=`<button class="${RDATE===t?'on':''}" onclick="loadRoute('${t}')">اليوم</button><button class="${RDATE===y?'on':''}" onclick="loadRoute('${y}')">أمس</button>
     <input type="date" value="${RDATE}" max="${t}" onchange="loadRoute(this.value)" style="width:auto;padding:6px 10px;font-size:14px;border-radius:20px">`;
 }
-function loadRoute(d){RDATE=d||D.today;renderRouteDays();RMAP=null;$('rBody').innerHTML='<div class="empty">⏳ بيحمّل خط السير…</div>';bg('apiRoute',[RDATE],r=>{RDATA=r;renderRoute()});if(!RTIMER)RTIMER=setInterval(routeTick,30000)}
+/* v21: خط السير بيظهر فورًا من آخر نسخة محفوظة (أو خريطة فاضية)، والجديد بيتحدّث في الخلفية */
+function rKey(d){return 'dyna_route_'+BASE+'_'+d}
+function rCache(d){try{return JSON.parse(localStorage.getItem(rKey(d))||'null')}catch(e){return null}}
+function rSave(d,r){try{localStorage.setItem(rKey(d),JSON.stringify(r))}catch(e){}}
+function rFetch(d,cb){bg('apiRoute',[d],r=>{rSave(d,r);cb&&cb(r)},()=>{})}
+function loadRoute(d){
+  RDATE=d||D.today;renderRouteDays();RMAP=null;
+  RDATA=rCache(RDATE)||{date:RDATE,att:[],pts:[],unl:[]};
+  renderRoute();
+  const want=RDATE; if($('rLive')&&!$('rLive').innerHTML)$('rLive').innerHTML='<div class="gps w" style="margin-bottom:8px">⏳ بيحدّث…</div>';
+  rFetch(want,r=>{if(RDATE!==want||VIEW!=='route')return;RDATA=r;renderRoute(true)});
+  if(!RTIMER)RTIMER=setInterval(routeTick,30000);
+}
+// تجهيز خط السير والخريطة في الخلفية أول ما التطبيق يفتح (للمدير والمتابعة)
+function prefetchRoute(){try{if(!(UP().view))return;rFetch(D.today);setTimeout(()=>loadLeaflet(()=>{}),1500)}catch(e){}}
 let RMAP=null,RLG=null,RTRUCK=null,RFIT=false,RTIMER=null;
 function renderRoute(live){
   const r=RDATA; if(!r)return;
@@ -800,7 +815,7 @@ function moveTruck(to){
 }
 function routeTick(){
   if(VIEW!=='route'||RDATE!==D.today||document.visibilityState!=='visible')return;
-  bg('apiRoute',[RDATE],r=>{RDATA=r;renderRoute(true)},()=>{});
+  rFetch(RDATE,r=>{if(VIEW!=='route')return;RDATA=r;renderRoute(true)});
 }
 function renderCusList(){
   const q=($('cusQ').value||'').trim(), cs=UD().cus||{};
