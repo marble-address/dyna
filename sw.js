@@ -1,5 +1,5 @@
 // الديانة: الصفحة والخريطة بيفتحوا فورًا من التليفون، والجديد بيتحدّث في الخلفية
-const C = 'dyna-v6', T = 'dyna-tiles-v2';
+const C = 'dyna-v7', T = 'dyna-tiles-v2';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', './logo.png', './manifest.json']).catch(() => {}))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== T).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 let trimAt = 0;
@@ -24,19 +24,21 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin) return;
   if (!/(\/|\.html|\.png|\.json)$/.test(u.pathname) || /\.apk$/.test(u.pathname)) return;
-  const key = new Request(u.origin + u.pathname);
+  const key = u.origin + u.pathname;
+  const isPage = /(\/|\.html)$/.test(u.pathname);
+  // v7: الصفحة نفسها من النت الأول (عشان أي تحديث يوصل على طول)، ولو النت بطيء أكتر من 3 ثواني تفتح من التليفون
+  if (isPage) {
+    e.respondWith(caches.open(C).then(async c => {
+      const net = fetch(u.href, { cache: 'no-store', credentials: 'same-origin' }).then(r => { if (r && r.ok) c.put(key, r.clone()); return r; });
+      const hit = await c.match(key);
+      if (!hit) return net;
+      return Promise.race([net.catch(() => hit), new Promise(res => setTimeout(() => res(hit), 3000))]);
+    }));
+    return;
+  }
   e.respondWith(caches.open(C).then(async c => {
     const hit = await c.match(key);
-    const net = fetch(e.request, { cache: 'no-store' }).then(async r => {
-      if (r && r.ok) {
-        if (hit && /(\/|\.html)$/.test(u.pathname)) {
-          const [a, b] = await Promise.all([hit.clone().text(), r.clone().text()]);
-          if (a !== b) { const cl = await self.clients.matchAll(); cl.forEach(x => x.postMessage({ type: 'updated' })); }
-        }
-        c.put(key, r.clone());
-      }
-      return r;
-    }).catch(() => hit);
+    const net = fetch(u.href, { cache: 'no-store' }).then(r => { if (r && r.ok) c.put(key, r.clone()); return r; }).catch(() => hit);
     return hit || net;
   }));
 });
