@@ -244,7 +244,7 @@ function gsr(){
   return p;
 }
 window.google={script:{get run(){return gsr()}}};
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');const T0=Date.now();navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='updated'){if(Date.now()-T0<8000&&!sessionStorage.getItem('dyna_rl')){sessionStorage.setItem('dyna_rl','1');location.reload()}}})}catch(e){}}
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');const T0=Date.now();navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='updated'){let lr=0;try{lr=+localStorage.getItem('dyna_rl')||0}catch(x){}if(Date.now()-T0<20000&&Date.now()-lr>60000&&$('modal').style.display!=='flex'){try{localStorage.setItem('dyna_rl',Date.now())}catch(x){}location.reload()}}})}catch(e){}}
 const BASE = String(K).split('~')[0];
 let D = null, VIEW = null, FS = 'الكل', FT = 'الكل', SEL = {};
 const TYPES = ['مشتريات','مبيعات','مرتجعات'];
