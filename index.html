@@ -728,8 +728,7 @@ function loadLeaflet(cb){
 function mkMap(el,key){
   if(LMAP[key]){try{LMAP[key].remove()}catch(e){}}
   const m=L.map(el,{zoomControl:true,attributionControl:true});
-  const t=L.tileLayer('https:\/\/{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',crossOrigin:true,attribution:'© OpenStreetMap © CARTO'}).addTo(m);
-  let bad=0;t.on('tileerror',()=>{if(++bad===4){m.removeLayer(t);L.tileLayer('https:\/\/{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,attribution:'© OpenStreetMap'}).addTo(m)}});
+  L.tileLayer('https:\/\/tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,attribution:'© OpenStreetMap'}).addTo(m);
   [150,500,1200].forEach(ms=>setTimeout(()=>{try{m.invalidateSize()}catch(e){}},ms));
   LMAP[key]=m; return m;
 }
