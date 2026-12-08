@@ -1,0 +1,37 @@
+name: sync-web
+on:
+  workflow_dispatch:
+    inputs:
+      dir:
+        description: 'الفولدر (v2 للتجربة، root للنسخة الرسمية)'
+        default: 'v2'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: pull page files from Apps Script
+        env:
+          EXEC: https://script.google.com/macros/s/AKfycby0ufRAhJ41_ji2XBdV1DqCKGYnPIw7iuoWTj6wu9bfbTwDd6NyZUAkS2mN7-n0z6M/exec
+          DIR: ${{ inputs.dir }}
+        run: |
+          D="$DIR"; [ "$D" = "root" ] && D=""
+          curl -sSL -X POST -H "Content-Type: text/plain" -d "{\"asset\":\"web\",\"dir\":\"$D\"}" "$EXEC" -o w.json
+          python3 -c "
+          import json,base64,os
+          j=json.load(open('w.json'))
+          assert j.get('ok'), j
+          for p,b in j['files'].items():
+              d=os.path.dirname(p)
+              if d: os.makedirs(d,exist_ok=True)
+              open(p,'wb').write(base64.b64decode(b))
+              print('wrote',p)
+          "
+          rm -f w.json
+          git config user.name "dyna-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "sync web ($DIR)" || exit 0
+          git push
