@@ -1,17 +1,20 @@
 name: sync-web
 on:
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch:
     inputs:
       dir:
         description: 'v2 = test, root = official'
-        default: 'v2'
+        default: 'root'
 permissions:
   contents: write
+concurrency: { group: sync-web, cancel-in-progress: false }
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: pull page files from Apps Script and save them
+      - name: pull page files from Apps Script and save the changed ones
         env:
           EXEC: https://script.google.com/macros/s/AKfycby0ufRAhJ41_ji2XBdV1DqCKGYnPIw7iuoWTj6wu9bfbTwDd6NyZUAkS2mN7-n0z6M/exec
           DIR: ${{ inputs.dir }}
@@ -20,18 +23,21 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
-          d = os.environ['DIR']; d = '' if d == 'root' else d
+          d = os.environ.get('DIR') or 'root'; d = '' if d == 'root' else d
           body = json.dumps({'asset': 'web', 'dir': d}).encode()
           j = json.load(urllib.request.urlopen(urllib.request.Request(os.environ['EXEC'], data=body, headers={'Content-Type': 'text/plain'})))
           assert j.get('ok'), j
           H = {'Authorization': 'Bearer ' + os.environ['TOKEN'], 'Accept': 'application/vnd.github+json'}
           api = 'https://api.github.com/repos/' + os.environ['REPO'] + '/contents/'
           for p, b in j['files'].items():
-              sha = None
+              sha = None; old = ''
               try:
-                  sha = json.load(urllib.request.urlopen(urllib.request.Request(api + p, headers=H)))['sha']
+                  cur = json.load(urllib.request.urlopen(urllib.request.Request(api + p, headers=H)))
+                  sha = cur['sha']; old = cur.get('content', '').replace('\n', '')
               except Exception:
                   pass
+              if old == b:
+                  print(p, 'same'); continue
               data = {'message': 'sync web: ' + p, 'content': b}
               if sha: data['sha'] = sha
               r = urllib.request.Request(api + p, data=json.dumps(data).encode(), headers=H, method='PUT')
