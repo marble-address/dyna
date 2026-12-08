@@ -291,7 +291,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v32';
+const APPV='v33';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -335,7 +335,7 @@ function setData(r){
   $('tbar').style.display=(D.test&&D.user.admin)?'flex':'none';
   if(D.test&&D.user.admin) $('tbar').innerHTML='🛠️ جرّب كـ: '+['مدير','سائق','مستودع','مالية','متابعة'].map(r=>`<button class="${D.user.role===r?'on':''}" onclick="asRole('${r}')">${r}</button>`).join('');
   safe(buildNav,'القايمة'); safe(renderStats,'الأرقام'); safe(fillMonths,'الشهور'); safe(renderList,'الردود'); safe(renderApp,'الاعتماد'); safe(renderAcc,'الحساب');
-  if(UP().act){safe(renderAttTop,'البصمة');safe(()=>{if(present()||hasOpenTrip()){startWatch();nativeTrack(1)}else if(WATCH!==null){stopWatch();nativeTrack(0)}},'الموقع')}
+  if(UP().act){safe(idbResume,'الرفع');safe(renderAttTop,'البصمة');safe(()=>{if(present()||hasOpenTrip()){startWatch();nativeTrack(1)}else if(WATCH!==null){stopWatch();nativeTrack(0)}},'الموقع')}
   if(!VIEW||(DRV()&&VIEW==='add')) safe(()=>show(DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'))),'الفتح');
   else if(VIEW==='unl'&&$('modal').style.display!=='flex')safe(renderUnl,'اليوم');
   if(D.user.perms.add && !$('formBox').dataset.ready)safe(()=>{renderForm($('formBox'),null);$('formBox').dataset.ready=1},'الفورم');
@@ -849,8 +849,9 @@ function pickMedia(inp,kind0){
   if(!PROOF)return; const id=PROOF.id;
   Array.from(inp.files||[]).forEach(f0=>{
     const f=f0, kind=kind0==='auto'?(/^video/.test(f.type)?'vid':'ph'):kind0;
-    if(kind==='vid'&&f.size>200*1024*1024){toast('الفيديو كبير قوي – صوّر فيديو أقصر (أقل من دقيقة)',true);return}
-    UPQ.push({trip:id,kind:kind,file:f,st:'wait',prog:0,url:kind==='ph'?URL.createObjectURL(f):''});
+    if(kind==='vid'&&f.size>400*1024*1024){toast('الفيديو كبير قوي – خليه حوالي دقيقة',true);return}
+    const q={k:Date.now()+'_'+Math.random().toString(36).slice(2,7),trip:id,kind:kind,file:f,st:'wait',prog:0,url:kind==='ph'?URL.createObjectURL(f):''};
+    UPQ.push(q); idbPut(q);
   });
   inp.value=''; refreshThumbs(); runUpq();
 }
@@ -871,7 +872,7 @@ function runUpq(){
   }
 }
 function upOne(q){
-  const fin=(ok,fid)=>{UPN=Math.max(0,UPN-1);q.st=ok?'done':'err';if(ok){const r=uRec(q.trip),k=q.kind==='vid'?'vid':'ph';const o={};o[k]=(r[k]||[]).concat([fid]);setRec(q.trip,o);if(q.url)URL.revokeObjectURL(q.url)}else toast('ملف ما اترفعش – هتلاقي زرار «إعادة» فوق',true);upDone(q)};
+  const fin=(ok,fid)=>{UPN=Math.max(0,UPN-1);q.st=ok?'done':'err';if(ok){idbDel(q.k);const r=uRec(q.trip),k=q.kind==='vid'?'vid':'ph';const o={};o[k]=(r[k]||[]).concat([fid]);setRec(q.trip,o);if(q.url)URL.revokeObjectURL(q.url)}else toast('ملف ما اترفعش – هتلاقي زرار «إعادة» فوق',true);upDone(q)};
   if(q.kind==='ph') shrink(q.file,b64=>b64?bg('apiUnlPhoto',[q.trip,b64,'image/jpeg'],fid=>fin(true,fid),()=>fin(false)):fin(false));
   else upVideo(q,fin);
 }
@@ -884,22 +885,40 @@ function shrink(file,cb){
   img.src=u;
 }
 function upVideo(q,fin){
-  const f=q.file, CH=4*1024*1024;
-  bg('apiVidStart',[q.trip,f.type||'video/mp4',f.size],tok=>{
-    let off=0, tries=0;
+  const f=q.file, CH=8*1024*1024;
+  const go=tok=>{
+    q.tok=tok; let off=q.off||0, tries=0; idbPut(q);
     const next=()=>{
       const fr=new FileReader();
       fr.onload=()=>bg('apiVidChunk',[tok,off,String(fr.result).split(',')[1]],r=>{
         tries=0;
         if(r.done){q.prog=100;fin(true,r.fid);return}
-        off=r.next;q.prog=Math.min(99,Math.round(off*100/f.size));
-        if(PROOF&&PROOF.id===q.trip)refreshThumbs();next();
-      },()=>{if(++tries<3)setTimeout(next,2000);else fin(false)});
+        off=r.next;q.off=off;q.prog=Math.min(99,Math.round(off*100/f.size));idbPut(q);
+        if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq();next();
+      },m=>{if(/وقف/.test(String(m))){q.tok='';q.off=0;idbPut(q);fin(false);return}if(++tries<4)setTimeout(next,2500*tries);else fin(false)});
       fr.onerror=()=>fin(false);
       fr.readAsDataURL(f.slice(off,Math.min(f.size,off+CH)));
     };
     next();
-  },()=>fin(false));
+  };
+  if(q.tok) go(q.tok); else bg('apiVidStart',[q.trip,f.type||'video/mp4',f.size],go,()=>fin(false));
+}
+/* v33: الصور والفيديو بيتحفظوا على التليفون لحد ما يترفعوا – لو التطبيق اتقفل، الرفع بيكمّل أول ما يتفتح */
+let IDB=null;
+function idb(cb){
+  if(IDB)return cb(IDB);
+  try{const r=indexedDB.open('dyna-up',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'k'});r.onsuccess=()=>{IDB=r.result;cb(IDB)};r.onerror=()=>{}}catch(e){}
+}
+function idbPut(q){if(!q.k)return;idb(db=>{try{db.transaction('q','readwrite').objectStore('q').put({k:q.k,trip:q.trip,kind:q.kind,file:q.file,tok:q.tok||'',off:q.off||0,who:K})}catch(e){}})}
+function idbDel(k){if(!k)return;idb(db=>{try{db.transaction('q','readwrite').objectStore('q').delete(k)}catch(e){}})}
+let IDBLOADED=false;
+function idbResume(){
+  if(IDBLOADED)return;IDBLOADED=true;
+  idb(db=>{try{const rq=db.transaction('q','readonly').objectStore('q').getAll();rq.onsuccess=()=>{
+    const have=new Set(UPQ.map(x=>x.k));let n=0;
+    (rq.result||[]).forEach(x=>{if(have.has(x.k)||x.who!==K||!x.file)return;UPQ.push({k:x.k,trip:x.trip,kind:x.kind,file:x.file,tok:x.tok,off:x.off,st:'wait',prog:x.off&&x.file.size?Math.round(x.off*100/x.file.size):0,url:x.kind==='ph'?URL.createObjectURL(x.file):''});n++});
+    if(n){toast('⏳ بيكمّل رفع '+n+' ملف');runUpq()}
+  }}catch(e){}});
 }
 
 /* ---------- الخرائط (Leaflet) ---------- */
