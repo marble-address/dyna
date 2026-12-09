@@ -291,7 +291,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v33';
+const APPV='v35';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -308,7 +308,7 @@ function call(fn,args,ok){
   google.script.run.withSuccessHandler(r=>{busy(false);ok&&ok(r)})
     .withFailureHandler(e=>{busy(false);toast(String(e.message||e).replace(/^Error:\s*/,''),true)})[fn].apply(null,[K].concat(args||[]));
 }
-function asRole(r){K=r==='مدير'?BASE:BASE+'~'+r;VIEW=null;SEL={};$('formBox').dataset.ready='';load()}
+function asRole(r){if(r!=='مدير'&&WATCH!==null)try{stopWatch()}catch(e){}K=r==='مدير'?BASE:BASE+'~'+r;VIEW=null;SEL={};$('formBox').dataset.ready='';load()}
 /* v16: الفتح السريع – آخر بيانات محفوظة على التليفون بتظهر فورًا، والجديد بيتحدّث في الخلفية */
 function ckey(){return 'dyna_init_'+K}
 function saveInit(r){try{localStorage.setItem(ckey(),JSON.stringify(r))}catch(e){}}
@@ -332,8 +332,8 @@ function load(){
 function setData(r){
   D=r; if(r.msg) toast(r.msg);
   $('who').textContent=D.user.name+' – '+D.user.role+(D.test?' (تجربة)':'')+' · '+APPV;
-  $('tbar').style.display=(D.test&&D.user.admin)?'flex':'none';
-  if(D.test&&D.user.admin) $('tbar').innerHTML='🛠️ جرّب كـ: '+['مدير','سائق','مستودع','مالية','متابعة'].map(r=>`<button class="${D.user.role===r?'on':''}" onclick="asRole('${r}')">${r}</button>`).join('');
+  $('tbar').style.display=D.user.admin?'flex':'none';
+  if(D.user.admin) $('tbar').innerHTML='👁️ جرّب كـ: '+[['مدير','أنا'],['سائق','محمد عبدالله'],['مستودع','أكرم'],['مالية','أشرف'],['متابعة','أحمد كامل']].map(([r,n])=>`<button class="${D.user.role===r?'on':''}" onclick="asRole('${r}')">${n}</button>`).join('')+(VA()?'<span style="flex-basis:100%;font-size:12px">بتشوف شاشة '+esc(D.user.name)+' بالظبط – معاينة بس، مفيش حاجة بتتسجل</span>':'');
   safe(buildNav,'القايمة'); safe(renderStats,'الأرقام'); safe(fillMonths,'الشهور'); safe(renderList,'الردود'); safe(renderApp,'الاعتماد'); safe(renderAcc,'الحساب');
   if(UP().act){safe(idbResume,'الرفع');safe(renderAttTop,'البصمة');safe(()=>{if(present()||hasOpenTrip()){startWatch();nativeTrack(1)}else if(WATCH!==null){stopWatch();nativeTrack(0)}},'الموقع')}
   if(!VIEW||(DRV()&&VIEW==='add')) safe(()=>show(DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'))),'الفتح');
@@ -602,7 +602,9 @@ function hm2(t){if(!t)return '';let h=+t.slice(0,2);const ap=h>=12?'م':'ص';h=h
 function nowS(){const d=new Date(),p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
 function thumb(f){return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
 function fview(f){return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
-function bg(fn,args,ok,fail){google.script.run.withSuccessHandler(r=>{ok&&ok(r)}).withFailureHandler(e=>{const m=String(e.message||e).replace(/^Error:\s*/,'');fail?fail(m):toast(m,true)})[fn].apply(null,[K].concat(args||[]))}
+const READ_FNS={apiInit:1,apiRoute:1};
+function VA(){return String(K).indexOf('~')>0}   // v34: المدير بيعاين شاشة حد تاني
+function bg(fn,args,ok,fail){if(VA()&&!READ_FNS[fn]){toast('👁️ معاينة بس – الدوسة دي مش بتتسجل',true);setTimeout(()=>{try{hideUndo()}catch(e){}},50);setTimeout(()=>fresh(0,false),600);return}google.script.run.withSuccessHandler(r=>{ok&&ok(r)}).withFailureHandler(e=>{const m=String(e.message||e).replace(/^Error:\s*/,'');fail?fail(m):toast(m,true)})[fn].apply(null,[K].concat(args||[]))}
 function getPos(cb){
   if(!navigator.geolocation){cb(LASTPOS);return}
   let done=false;const t=setTimeout(()=>{if(!done){done=true;cb(LASTPOS)}},9000);
@@ -649,7 +651,7 @@ function attend(type){
   if(type==='حضور'){startWatch();nativeTrack(1)} else {stopWatch();nativeTrack(0)}
   getPos(p=>{bg('apiAttend',[type,p||{}],null,m=>toast('البصمة ما اتسجلتش: '+m,true));if(type==='انصراف')flushPts()});
 }
-function startWatch(){
+function startWatch(){if(VA())return;
   if(WATCH!==null||!navigator.geolocation)return;
   try{PTQ=JSON.parse(localStorage.getItem('dyna_pts')||'[]')}catch(e){}
   WATCH=navigator.geolocation.watchPosition(p=>{
@@ -658,7 +660,7 @@ function startWatch(){
   },()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
 }
 function NATIVE(){try{return !!(window.DynaNative&&DynaNative.isNative())}catch(e){return false}}
-function nativeTrack(on){try{if(NATIVE()){if(on)DynaNative.start(K);else DynaNative.stop()}}catch(e){}}
+function nativeTrack(on){if(VA())return;try{if(NATIVE()){if(on)DynaNative.start(K);else DynaNative.stop()}}catch(e){}}
 function stopWatch(){if(WATCH!==null){navigator.geolocation.clearWatch(WATCH);WATCH=null}}
 function savePts(){try{localStorage.setItem('dyna_pts',JSON.stringify(PTQ.slice(-200)))}catch(e){}}
 function flushPts(){if(!PTQ.length)return;const b=PTQ.slice(0,60);bg('apiPoints',[b],()=>{PTQ=PTQ.slice(b.length);savePts()},()=>{})}
@@ -860,6 +862,8 @@ function renderUpq(){
   const el=$('upq'); if(!el)return;
   el.innerHTML=n||e?`<div class="qbar">${n?'⏳ جاري رفع '+n+' ملف…':''}${e?` ${e} ملف ما اترفعش <button class="tp" style="border:0" onclick="retryUpq()">إعادة</button>`:''}</div>`:'';
 }
+window.addEventListener('online',()=>{try{if(UPQ.some(q=>q.st==='err'))retryUpq()}catch(e){}});
+document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='visible'&&UPQ.some(q=>q.st==='err'))retryUpq()}catch(e){}});
 function retryUpq(){UPQ.forEach(q=>{if(q.st==='err'){q.st='wait';q.prog=0}});runUpq()}
 function upDone(q){renderUpq();if(PROOF&&PROOF.id===q.trip)refreshThumbs();else if(VIEW==='unl'&&$('modal').style.display!=='flex')renderUnl();runUpq()}
 function runUpq(){
@@ -884,24 +888,56 @@ function shrink(file,cb){
   img.onerror=()=>{URL.revokeObjectURL(u);const fr=new FileReader();fr.onload=()=>cb(String(fr.result).split(',')[1]);fr.onerror=()=>cb(null);fr.readAsDataURL(file)};
   img.src=u;
 }
+/* v35: الفيديو بيترفع من التليفون على جوجل درايف مباشرة (أسرع بكتير)، ولو ده ما نفعش بيرجع للطريقة القديمة لوحده */
 function upVideo(q,fin){
-  const f=q.file, CH=8*1024*1024;
-  const go=tok=>{
-    q.tok=tok; let off=q.off||0, tries=0; idbPut(q);
-    const next=()=>{
-      const fr=new FileReader();
-      fr.onload=()=>bg('apiVidChunk',[tok,off,String(fr.result).split(',')[1]],r=>{
-        tries=0;
-        if(r.done){q.prog=100;fin(true,r.fid);return}
-        off=r.next;q.off=off;q.prog=Math.min(99,Math.round(off*100/f.size));idbPut(q);
-        if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq();next();
-      },m=>{if(/وقف/.test(String(m))){q.tok='';q.off=0;idbPut(q);fin(false);return}if(++tries<4)setTimeout(next,2500*tries);else fin(false)});
-      fr.onerror=()=>fin(false);
-      fr.readAsDataURL(f.slice(off,Math.min(f.size,off+CH)));
-    };
-    next();
+  const f=q.file, ty=f.type||'video/mp4';
+  if(q.tok&&!q.su) return upRelay(q,q.tok,fin);       // فيديو قديم بدأ بالطريقة القديمة – يكمّل بيها
+  if(q.su) return upDirect(q,fin);
+  bg('apiVidStart2',[q.trip,ty,f.size],r=>{q.tok=r.tok;q.su=r.url;q.off=0;idbPut(q);upDirect(q,fin)},
+    m=>{ if(/مش معروفة/.test(String(m))) bg('apiVidStart',[q.trip,ty,f.size],tok=>upRelay(q,tok,fin),()=>fin(false)); else fin(false) });
+}
+function upDirect(q,fin){
+  const f=q.file, CH=5*1024*1024; let tries=0, okOnce=(q.off||0)>0;
+  const relay=()=>{q.su='';idbPut(q);upRelay(q,q.tok,fin)};
+  const finish=fid=>{q.prog=100;bg('apiVidFin',[q.tok,q.trip,fid],r=>fin(true,r.fid||fid),()=>{if(++tries<6)setTimeout(()=>finish(fid),3000*tries);else fin(false)})};
+  const prog=n=>{q.prog=Math.min(99,Math.round(n*100/f.size));if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq()};
+  const retry=()=>{ if(!okOnce&&tries>=1){relay();return}
+    if(++tries>12){fin(false);return}
+    const go=()=>{window.removeEventListener('online',go);clearTimeout(t);ask()};
+    const t=setTimeout(go,Math.min(30000,2000*tries)); window.addEventListener('online',go) };
+  // بنسأل جوجل وصل لحد فين (لو الرفع اتقطع)
+  const ask=()=>{ const x=new XMLHttpRequest(); x.open('PUT',q.su); x.setRequestHeader('Content-Range','bytes */'+f.size);
+    x.onload=()=>{ if(x.status===200||x.status===201){let j={};try{j=JSON.parse(x.responseText)}catch(e){}j.id?finish(j.id):fin(false);return}
+      if(x.status===308){const rg=x.getResponseHeader('Range');if(rg){const m=rg.match(/-(\d+)/);if(m)q.off=Number(m[1])+1}idbPut(q);send();return}
+      if(x.status===404||x.status===410){q.su='';q.tok='';q.off=0;idbPut(q);upVideo(q,fin);return}
+      retry() };
+    x.onerror=retry; x.send() };
+  const send=()=>{ const off=q.off||0, end=Math.min(f.size,off+CH);
+    const x=new XMLHttpRequest(); x.open('PUT',q.su); x.setRequestHeader('Content-Range','bytes '+off+'-'+(end-1)+'/'+f.size);
+    x.upload.onprogress=e=>{if(e.lengthComputable)prog(off+e.loaded)};
+    x.onload=()=>{
+      if(x.status===308){okOnce=true;tries=0;const rg=x.getResponseHeader('Range');let nx=end;if(rg){const m=rg.match(/-(\d+)/);if(m)nx=Number(m[1])+1}q.off=nx;idbPut(q);prog(nx);send();return}
+      if(x.status===200||x.status===201){okOnce=true;let j={};try{j=JSON.parse(x.responseText)}catch(e){}if(j.id)finish(j.id);else ask();return}
+      if(x.status===404||x.status===410){q.su='';q.tok='';q.off=0;idbPut(q);upVideo(q,fin);return}
+      if(x.status>=500||x.status===0)retry(); else if(!okOnce)relay(); else retry() };
+    x.onerror=retry; x.ontimeout=retry; x.send(f.slice(off,end)) };
+  okOnce?ask():send();
+}
+function upRelay(q,tok,fin){
+  const f=q.file, CH=4*1024*1024;
+  q.tok=tok; let off=q.off||0, tries=0; idbPut(q);
+  const next=()=>{
+    const fr=new FileReader();
+    fr.onload=()=>bg('apiVidChunk',[tok,off,String(fr.result).split(',')[1]],r=>{
+      tries=0;
+      if(r.done){q.prog=100;fin(true,r.fid);return}
+      off=r.next;q.off=off;q.prog=Math.min(99,Math.round(off*100/f.size));idbPut(q);
+      if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq();next();
+    },m=>{if(/وقف/.test(String(m))){q.tok='';q.su='';q.off=0;idbPut(q);fin(false);return}if(++tries<6)setTimeout(next,3000*tries);else fin(false)});
+    fr.onerror=()=>fin(false);
+    fr.readAsDataURL(f.slice(off,Math.min(f.size,off+CH)));
   };
-  if(q.tok) go(q.tok); else bg('apiVidStart',[q.trip,f.type||'video/mp4',f.size],go,()=>fin(false));
+  next();
 }
 /* v33: الصور والفيديو بيتحفظوا على التليفون لحد ما يترفعوا – لو التطبيق اتقفل، الرفع بيكمّل أول ما يتفتح */
 let IDB=null;
@@ -909,14 +945,14 @@ function idb(cb){
   if(IDB)return cb(IDB);
   try{const r=indexedDB.open('dyna-up',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'k'});r.onsuccess=()=>{IDB=r.result;cb(IDB)};r.onerror=()=>{}}catch(e){}
 }
-function idbPut(q){if(!q.k)return;idb(db=>{try{db.transaction('q','readwrite').objectStore('q').put({k:q.k,trip:q.trip,kind:q.kind,file:q.file,tok:q.tok||'',off:q.off||0,who:K})}catch(e){}})}
+function idbPut(q){if(!q.k)return;idb(db=>{try{db.transaction('q','readwrite').objectStore('q').put({k:q.k,trip:q.trip,kind:q.kind,file:q.file,tok:q.tok||'',su:q.su||'',off:q.off||0,who:K})}catch(e){}})}
 function idbDel(k){if(!k)return;idb(db=>{try{db.transaction('q','readwrite').objectStore('q').delete(k)}catch(e){}})}
 let IDBLOADED=false;
 function idbResume(){
-  if(IDBLOADED)return;IDBLOADED=true;
+  if(IDBLOADED||VA())return;IDBLOADED=true;
   idb(db=>{try{const rq=db.transaction('q','readonly').objectStore('q').getAll();rq.onsuccess=()=>{
     const have=new Set(UPQ.map(x=>x.k));let n=0;
-    (rq.result||[]).forEach(x=>{if(have.has(x.k)||x.who!==K||!x.file)return;UPQ.push({k:x.k,trip:x.trip,kind:x.kind,file:x.file,tok:x.tok,off:x.off,st:'wait',prog:x.off&&x.file.size?Math.round(x.off*100/x.file.size):0,url:x.kind==='ph'?URL.createObjectURL(x.file):''});n++});
+    (rq.result||[]).forEach(x=>{if(have.has(x.k)||x.who!==K||!x.file)return;UPQ.push({k:x.k,trip:x.trip,kind:x.kind,file:x.file,tok:x.tok,su:x.su||'',off:x.off,st:'wait',prog:x.off&&x.file.size?Math.round(x.off*100/x.file.size):0,url:x.kind==='ph'?URL.createObjectURL(x.file):''});n++});
     if(n){toast('⏳ بيكمّل رفع '+n+' ملف');runUpq()}
   }}catch(e){}});
 }
