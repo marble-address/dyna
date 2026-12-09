@@ -183,7 +183,7 @@
   #vbox .vb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
   #vbox video{width:100%;height:100%;object-fit:contain;background:#000}
   #vbox iframe{width:100%;height:100%;border:0;background:#000}
-  #vbox .ld{position:absolute;color:#e8dcb5;font-family:Arial;font-size:14px}
+  #vbox .ld{position:absolute;pointer-events:none;z-index:1;background:#000b;padding:8px 14px;border-radius:10px;color:#e8dcb5;font-family:Arial;font-size:14px}
 </style>
 </head>
 <body>
@@ -324,7 +324,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v38';
+const APPV='v39';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -998,15 +998,12 @@ function idbResume(){
 /* ---------- v38: عرض الفيديو جوه التطبيق (ملء الشاشة، من غير ما يفتح درايف) ---------- */
 let VTMR=0;
 function openVid(f){
+  // v39: على طول بمشغّل درايف جوه التطبيق (التشغيل المباشر من درايف مش بيشتغل وكان بيضيّع وقت)، و«بيحمّل» بتختفي أول ما المشغّل يفتح
   const b=$('vbB'), id=encodeURIComponent(f);
-  b.innerHTML='<div class="ld">⏳ بيحمّل الفيديو…</div><video controls autoplay playsinline preload="auto"></video>';
+  b.innerHTML='<div class="ld" id="vbL">⏳ بيحمّل الفيديو…</div><iframe allow="autoplay; fullscreen" allowfullscreen src="https:\/\/drive.google.com/file/d/'+id+'/preview"></iframe>';
+  const fr=b.querySelector('iframe'), hide=()=>{const l=$('vbL');l&&l.remove()};
+  fr.onload=hide; clearTimeout(VTMR); VTMR=setTimeout(hide,6000);
   $('vbox').style.display='flex';
-  const v=b.querySelector('video'); let ok=false;
-  const alt=()=>{if(ok||$('vbox').style.display!=='flex')return;ok=true;clearTimeout(VTMR);
-    b.innerHTML='<div class="ld">⏳ بيحمّل الفيديو…</div><iframe allow="autoplay; fullscreen" allowfullscreen src="https:\/\/drive.google.com/file/d/'+id+'/preview"></iframe>'};
-  v.onloadeddata=()=>{ok=true;clearTimeout(VTMR);const l=b.querySelector('.ld');l&&l.remove()};
-  v.onerror=alt; VTMR=setTimeout(alt,8000);
-  v.src='https:\/\/drive.usercontent.google.com/download?id='+id+'&export=download';
   try{history.pushState({vid:1},'')}catch(e){}
 }
 function closeVid(fromPop){
