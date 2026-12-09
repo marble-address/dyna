@@ -160,6 +160,21 @@
 .truck{font-size:22px;width:36px;height:36px;line-height:36px;text-align:center;background:#fff;border:2px solid var(--g);border-radius:50%;box-shadow:0 2px 6px #0004}
   .mk{background:var(--g);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:11px;font-family:Arial;border:2px solid #fff}
   .mk.f{background:var(--red)}.mk.a{background:var(--gold)}
+
+  /* v36: كاميرا الفيديو جوه التطبيق (جودة أخف) */
+  #cam{position:fixed;inset:0;background:#000;z-index:60;display:none;flex-direction:column;color:#fff;font-family:Arial}
+  #cam video{flex:1;width:100%;object-fit:cover;background:#000;min-height:0}
+  #cam .ct{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:linear-gradient(#000a,#0000)}
+  #cam .cx{background:#0008;border:0;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
+  #cam .tm{background:#0008;padding:6px 14px;border-radius:20px;font-size:17px;direction:ltr}
+  #cam .tm.rec{background:#B3261E}
+  #cam .cb{padding:18px 16px 28px;display:flex;flex-direction:column;align-items:center;gap:10px;background:#000}
+  #cam .hint{font-size:14px;color:#e8dcb5;text-align:center}
+  #cam .rb{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:#B3261E;padding:0}
+  #cam .rb.on{border-radius:18px;width:62px;height:62px;margin:8px}
+  #cam .r2{display:flex;gap:10px;width:100%;max-width:420px}
+  #cam .r2 button{flex:1;font-size:17px;padding:15px 6px;border-radius:12px;border:0;font-family:Arial}
+  #cam .ok{background:#065A36;color:#fff} #cam .no{background:#333;color:#fff}
 </style>
 </head>
 <body>
@@ -227,6 +242,9 @@
   <input id="cusQ" placeholder="دوّر على عميل" oninput="renderCusList()">
   <div id="cusList" style="margin-top:8px"></div>
 </div>
+<div id="cam"><video id="camV" playsinline muted autoplay></video>
+<div class="ct"><button class="cx" onclick="camClose()">✕</button><span class="tm" id="camT">00:00 / 01:30</span><span style="width:44px"></span></div>
+<div class="cb" id="camB"></div></div>
 <input type="file" id="fPh" accept="image/*" capture="environment" style="display:none" onchange="pickMedia(this,'ph')">
 <input type="file" id="fVd" accept="video/*" capture="environment" style="display:none" onchange="pickMedia(this,'vid')">
 <input type="file" id="fGal" accept="image/*,video/*" multiple style="display:none" onchange="pickMedia(this,'auto')">
@@ -291,7 +309,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v35';
+const APPV='v36';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -717,7 +735,7 @@ function proofInline(t){
   if(PROOF.c===undefined){PROOF.c=t.count||1;PROOF.k=t.kind||'داخلي';PROOF.pr=t.kind==='خارجي'?t.price:''}
   return `<div id="pGps" style="margin-top:9px">${gpsHtml()}</div>
    ${c.notes?`<div class="gps w" style="white-space:pre-line">📌 ${esc(c.notes)}</div>`:''}
-   <div class="pgrid"><button onclick="$('fPh').click()">📷 صوّر صورة</button><button onclick="$('fVd').click()">🎥 صوّر فيديو</button><button onclick="$('fGal').click()">🖼️ الاستوديو</button></div>
+   <div class="pgrid"><button onclick="$('fPh').click()">📷 صوّر صورة</button><button onclick="camVid()">🎥 صوّر فيديو</button><button onclick="$('fGal').click()">🖼️ الاستوديو</button></div>
    <div id="pThs">${thumbsHtml(r,true)}</div>
    <textarea id="pNote" oninput="PROOF.note=this.value" placeholder="ملاحظة التنزيل (اختياري)" style="margin-top:8px;min-height:44px">${esc(note)}</textarea>
    ${canEdit(t)?`<div class="closer" id="pClose">${closerHtml()}</div>`:''}
@@ -802,7 +820,7 @@ function renderProof(){
    <div class="hist"><b style="color:var(--g)">${esc(t.so||'')}</b> – ${t.type||''}${r.sAt?' – تحرك '+hm(r.sAt):''}${r.aAt?' – وصل '+hm(r.aAt):''}${r.dAt?' – نزّل '+hm(r.dAt):''}</div>${flagHtml(r)}</div>
    <div id="pGps">${done?'':gpsHtml()}</div>
    ${c.notes?`<div class="card" style="margin-bottom:10px"><div style="font-size:13px;color:#555">ملاحظات العميل الثابتة</div><div style="font-size:14px;margin-top:4px;white-space:pre-line">${esc(c.notes)}</div></div>`:''}
-   <div class="row2"><button class="ubtn o" style="margin:0;font-size:16px;padding:15px 4px" onclick="$('fPh').click()">📷 صوّر صورة</button><button class="ubtn o" style="margin:0;font-size:16px;padding:15px 4px" onclick="$('fVd').click()">🎥 صوّر فيديو</button></div>
+   <div class="row2"><button class="ubtn o" style="margin:0;font-size:16px;padding:15px 4px" onclick="$('fPh').click()">📷 صوّر صورة</button><button class="ubtn o" style="margin:0;font-size:16px;padding:15px 4px" onclick="camVid()">🎥 صوّر فيديو</button></div>
    <button class="ubtn l" style="margin-top:8px" onclick="$('fGal').click()">🖼️ اختار من الاستوديو (صور أو فيديو)</button>
    <div id="pThs">${thumbsHtml(r,true)}</div>
    <label>ملاحظة على التنزيل</label><textarea id="pNote" oninput="PROOF.note=this.value" placeholder="مثلاً: العميل استلم – لوح فيه شرخ">${esc(note)}</textarea>
@@ -955,6 +973,66 @@ function idbResume(){
     (rq.result||[]).forEach(x=>{if(have.has(x.k)||x.who!==K||!x.file)return;UPQ.push({k:x.k,trip:x.trip,kind:x.kind,file:x.file,tok:x.tok,su:x.su||'',off:x.off,st:'wait',prog:x.off&&x.file.size?Math.round(x.off*100/x.file.size):0,url:x.kind==='ph'?URL.createObjectURL(x.file):''});n++});
     if(n){toast('⏳ بيكمّل رفع '+n+' ملف');runUpq()}
   }}catch(e){}});
+}
+
+
+/* ---------- v36: كاميرا فيديو جوه التطبيق – جودة أخف (دقيقة ≈ 10 ميجا) فبيترفع في ثواني ---------- */
+const CAM_MAX=90, CAM_VBR=1200000, CAM_ABR=64000;
+let CAM=null;
+function camOK(){return !!(D&&D.user&&D.user.admin&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
+function camType(){const t=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];for(const x of t)try{if(MediaRecorder.isTypeSupported(x))return x}catch(e){}return ''}
+function camVid(){
+  if(!PROOF)return;
+  if(!camOK())return $('fVd').click();
+  const trip=PROOF.id, v={facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}};
+  const md=navigator.mediaDevices;
+  md.getUserMedia({video:v,audio:true}).catch(()=>md.getUserMedia({video:v,audio:false})).then(st=>{
+    CAM={st:st,trip:trip,rec:null,chunks:[],t0:0,tick:0,blob:null,url:''};
+    const el=$('camV');el.srcObject=st;el.muted=true;el.controls=false;el.play().catch(()=>{});
+    $('cam').style.display='flex';camIdle();
+  }).catch(()=>{toast('الكاميرا مش متاحة – هنفتح كاميرا التليفون',true);$('fVd').click()});
+}
+function camFmt(s){s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function camIdle(){$('camT').className='tm';$('camT').textContent='00:00 / '+camFmt(CAM_MAX);
+  $('camB').innerHTML='<div class="hint">دوس الزرار الأحمر وابدأ التصوير – أقصى حاجة دقيقة ونص</div><button class="rb" onclick="camStart()" aria-label="ابدأ"></button>'}
+function camStart(){
+  if(!CAM)return; const ty=camType(); let r;
+  try{r=new MediaRecorder(CAM.st,Object.assign({videoBitsPerSecond:CAM_VBR,audioBitsPerSecond:CAM_ABR},ty?{mimeType:ty}:{}))}catch(e){try{r=new MediaRecorder(CAM.st)}catch(e2){toast('التصوير ما اشتغلش – هنفتح كاميرا التليفون',true);camClose();$('fVd').click();return}}
+  CAM.rec=r;CAM.chunks=[];r.ondataavailable=e=>{if(e.data&&e.data.size)CAM.chunks.push(e.data)};r.onstop=camDone;
+  r.start(1000);CAM.t0=Date.now();
+  $('camB').innerHTML='<div class="hint" id="camS">بيصوّر…</div><button class="rb on" onclick="camStop()" aria-label="وقف"></button>';
+  CAM.tick=setInterval(()=>{const s=(Date.now()-CAM.t0)/1000, mb=CAM.chunks.reduce((a,b)=>a+b.size,0)/1048576;
+    $('camT').className='tm rec';$('camT').textContent='● '+camFmt(s)+' / '+camFmt(CAM_MAX);
+    const h=$('camS');if(h)h.textContent='بيصوّر… الحجم لحد دلوقتي '+mb.toFixed(1)+' ميجا';
+    if(s>=CAM_MAX)camStop()},500);
+  try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
+}
+function camStop(){if(CAM&&CAM.rec&&CAM.rec.state!=='inactive'){clearInterval(CAM.tick);CAM.rec.stop()}}
+function camDone(){
+  if(!CAM)return;
+  const ty=(CAM.rec&&CAM.rec.mimeType)||camType()||'video/webm';
+  CAM.blob=new Blob(CAM.chunks,{type:ty.split(';')[0]});CAM.chunks=[];
+  CAM.st.getTracks().forEach(t=>t.stop());
+  const el=$('camV');el.srcObject=null;CAM.url=URL.createObjectURL(CAM.blob);el.src=CAM.url;el.muted=false;el.controls=true;el.loop=true;el.play().catch(()=>{});
+  const s=(Date.now()-CAM.t0)/1000;$('camT').className='tm';$('camT').textContent=camFmt(s)+' · '+(CAM.blob.size/1048576).toFixed(1)+' ميجا';
+  $('camB').innerHTML='<div class="r2"><button class="no" onclick="camRedo()">↺ صوّر تاني</button><button class="ok" onclick="camUse()">✔ استخدم الفيديو</button></div>';
+}
+function camRedo(){const tr=CAM&&CAM.trip;camClose();if(tr&&PROOF&&PROOF.id===tr)camVid()}
+function camUse(){
+  if(!CAM||!CAM.blob)return; const b=CAM.blob, tr=CAM.trip, ext=/mp4/.test(b.type)?'mp4':'webm';
+  let f;try{f=new File([b],tr+'_'+Date.now()+'.'+ext,{type:b.type})}catch(e){f=b;f.name='v.'+ext}
+  camClose();
+  const q={k:Date.now()+'_'+Math.random().toString(36).slice(2,7),trip:tr,kind:'vid',file:f,st:'wait',prog:0,url:''};
+  UPQ.push(q);idbPut(q);refreshThumbs();runUpq();toast('⏳ الفيديو بيترفع في الخلفية');
+}
+function camClose(){
+  if(!CAM){$('cam').style.display='none';return}
+  clearInterval(CAM.tick);
+  try{if(CAM.rec&&CAM.rec.state!=='inactive'){CAM.rec.onstop=null;CAM.rec.stop()}}catch(e){}
+  try{CAM.st.getTracks().forEach(t=>t.stop())}catch(e){}
+  const el=$('camV');el.pause();el.removeAttribute('src');el.srcObject=null;el.load();
+  if(CAM.url&&!CAM.used)URL.revokeObjectURL(CAM.url);
+  CAM=null;$('cam').style.display='none';
 }
 
 /* ---------- الخرائط (Leaflet) ---------- */
