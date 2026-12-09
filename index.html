@@ -235,6 +235,11 @@
 </div>
 
 <!-- خط السير (المدير / المستودع / المالية / المتابعة) -->
+<div class="view" id="v-tod">
+  <div id="todAtt"></div>
+  <h3 id="todTitle">ردود اليوم</h3>
+  <div id="todList"></div>
+</div>
 <div class="view" id="v-route">
   <div class="chips" id="rDays"></div>
   <div id="rBody"></div>
@@ -309,7 +314,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v36';
+const APPV='v37';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -354,8 +359,9 @@ function setData(r){
   if(D.user.admin) $('tbar').innerHTML='👁️ جرّب كـ: '+[['مدير','أنا'],['سائق','محمد عبدالله'],['مستودع','أكرم'],['مالية','أشرف'],['متابعة','أحمد كامل']].map(([r,n])=>`<button class="${D.user.role===r?'on':''}" onclick="asRole('${r}')">${n}</button>`).join('')+(VA()?'<span style="flex-basis:100%;font-size:12px">بتشوف شاشة '+esc(D.user.name)+' بالظبط – معاينة بس، مفيش حاجة بتتسجل</span>':'');
   safe(buildNav,'القايمة'); safe(renderStats,'الأرقام'); safe(fillMonths,'الشهور'); safe(renderList,'الردود'); safe(renderApp,'الاعتماد'); safe(renderAcc,'الحساب');
   if(UP().act){safe(idbResume,'الرفع');safe(renderAttTop,'البصمة');safe(()=>{if(present()||hasOpenTrip()){startWatch();nativeTrack(1)}else if(WATCH!==null){stopWatch();nativeTrack(0)}},'الموقع')}
-  if(!VIEW||(DRV()&&VIEW==='add')) safe(()=>show(DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'))),'الفتح');
+  if(!VIEW||(DRV()&&VIEW==='add')) safe(()=>show(DRV()?'unl':(TODV()?'tod':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc')))),'الفتح');
   else if(VIEW==='unl'&&$('modal').style.display!=='flex')safe(renderUnl,'اليوم');
+  else if(VIEW==='tod')safe(renderTod,'اليوم');
   if(D.user.perms.add && !$('formBox').dataset.ready)safe(()=>{renderForm($('formBox'),null);$('formBox').dataset.ready=1},'الفورم');
 }
 
@@ -375,6 +381,7 @@ function DRV(){return D&&D.user&&D.user.role==='سائق'&&UP().act}
 function buildNav(){
   const p=D.user.perms, pend=D.trips.filter(t=>t.status==='جديد').length, b=[];
   if(DRV()){b.push(['unl','🚚','اليوم'],['list','📋','الردود'],['acc','💰','الحساب']);$('nav').innerHTML=b.map(x=>`<button id="n-${x[0]}" onclick="show('${x[0]}')"><i>${x[1]}</i>${x[2]}</button>`).join('');if(VIEW)markNav();return}
+  if(TODV()) b.push(['tod','🚚','اليوم']);
   if(p.add) b.push(['add','➕','تسجيل رد']);
   b.push(['list','📋','الردود']);
   if(p.approve) b.push(['app','✅','الاعتماد'+(pend?` <span class="badge">${pend}</span>`:'')]);
@@ -384,7 +391,7 @@ function buildNav(){
   $('nav').innerHTML=b.map(x=>`<button id="n-${x[0]}" onclick="show('${x[0]}')"><i>${x[1]}</i>${x[2]}</button>`).join('');
   if(VIEW) markNav();
 }
-function show(v){if(DRV()&&v==='add')v='unl';if(!$('n-'+v)&&v!=='add')v=DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'));VIEW=v;document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));$('v-'+v).classList.add('on');$('stats').style.display=(v==='unl'||v==='route')?'none':'';markNav();window.scrollTo(0,0);if(v==='unl')safe(renderUnl,'اليوم');if(v==='route')safe(()=>{renderRouteDays();loadRoute(RDATE||D.today)},'خط السير')}
+function show(v){if(DRV()&&v==='add')v='unl';if(!$('n-'+v)&&v!=='add')v=DRV()?'unl':(D.user.perms.add?'add':(D.user.perms.approve?'app':'acc'));VIEW=v;document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));$('v-'+v).classList.add('on');$('stats').style.display=(v==='unl'||v==='route'||v==='tod')?'none':'';markNav();window.scrollTo(0,0);if(v==='unl')safe(renderUnl,'اليوم');if(v==='tod')safe(renderTod,'اليوم');if(v==='route')safe(()=>{renderRouteDays();loadRoute(RDATE||D.today)},'خط السير')}
 function markNav(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id==='n-'+VIEW))}
 
 /* ---------- فورم التسجيل / التعديل ---------- */
@@ -975,6 +982,31 @@ function idbResume(){
   }}catch(e){}});
 }
 
+
+
+/* ---------- v37: «اليوم» للمتابعة (أحمد كامل) والمستودع (أكرم) والمالية (أشرف) – بصمة السواق + ردود اليوم، مشاهدة بس ---------- */
+function TODV(){return !!(D&&D.user&&['متابعة','مستودع','مالية'].indexOf(D.user.role)>=0&&UP().view)}
+function renderTod(){
+  if(!TODV())return;
+  const att=(UD().att||[]).filter(a=>a.name&&a.name.indexOf('(تجربة)')<0), names=[];
+  att.forEach(a=>{if(names.indexOf(a.name)<0)names.push(a.name)});
+  if(!names.length)names.push('محمد عبدالله');
+  $('todAtt').innerHTML=names.map(n=>{
+    const a=att.filter(x=>x.name===n), inn=a.find(x=>x.type==='حضور'), last=a[a.length-1], on=!!(last&&last.type==='حضور');
+    const txt=on?`<b style="color:var(--g)">حاضر</b> من ${hm2(inn?inn.time:last.time)}`:(last?`انصرف ${hm2(last.time)}${last.auto?' (تلقائي)':''}${inn?` · حضر ${hm2(inn.time)}`:''}`:'لسه ما سجلش حضور');
+    return `<div class="attc"><span class="dot ${on?'':'off'}"></span><div style="flex:1;font-size:13px"><b>👷 ${esc(n)}</b> – ${txt}</div></div>`}).join('');
+  const ts=todayTrips(), dn=ts.filter(t=>uRec(t.id).st==='تم التنزيل').length;
+  $('todTitle').innerHTML='ردود اليوم – '+dName(D.today)+(ts.length?` <span style="font-size:12px;color:#777;font-weight:normal">· اتنزّل ${dn} من ${ts.length}</span>`:'');
+  if(!ts.length){$('todList').innerHTML='<div class="empty">مفيش ردود النهارده لسه</div>';return}
+  const order=ts.slice().sort((a,b)=>{const w=x=>({'وصل':0,'في الطريق':1,'':2,'تم التنزيل':3})[uRec(x.id).st||''];return w(a)-w(b)});
+  $('todList').innerHTML=order.map(t=>{try{
+    const r=uRec(t.id), s=UST[r.st]||UST[''], cus=r.cus||t.to;
+    return `<div class="ucard ${r.st&&r.st!=='تم التنزيل'?'go':''}"><div class="hd"><b>${esc(t.from)} ← <span class="cus" onclick="openCus('${esc(cus)}')">${esc(t.to)}</span></b><span class="ust ${s[1]}">${s[0]}</span></div>
+      <div class="r2" style="font-size:12px;color:#666;margin-top:4px"><b style="color:var(--g)">${esc(t.so)}</b> – ${t.type} – ${t.count} رد${t.kind==='خارجي'?' خارجي':''} = ${num(t.amount)} ريال${t.date!==D.today?' – '+dName(t.date):''}</div>
+      ${safe(()=>tripSteps(t),'السجل')||''}${safe(()=>flagHtml(r),'')||''}${r.note?`<div style="font-size:12px;color:#555;margin-top:6px">📝 ${esc(r.note)}</div>`:''}
+      ${(r.ph||[]).length||(r.vid||[]).length?`<div class="mini">${thumbsHtml(r,false)}</div>`:''}</div>`;
+  }catch(e){return `<div class="ucard"><b>${esc(t&&t.so||t&&t.id||'رد')}</b> – ${esc(t&&t.to||'')}</div>`}}).join('');
+}
 
 /* ---------- v36: كاميرا فيديو جوه التطبيق – جودة أخف (دقيقة ≈ 10 ميجا) فبيترفع في ثواني ---------- */
 const CAM_MAX=90, CAM_VBR=1200000, CAM_ABR=64000;
