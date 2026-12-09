@@ -324,7 +324,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v39';
+const APPV='v40';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -637,7 +637,7 @@ function hm2(t){if(!t)return '';let h=+t.slice(0,2);const ap=h>=12?'م':'ص';h=h
 function nowS(){const d=new Date(),p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
 function thumb(f){return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
 function fview(f){return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
-const READ_FNS={apiInit:1,apiRoute:1};
+const READ_FNS={apiInit:1,apiRoute:1,apiVidGet:1};
 function VA(){return String(K).indexOf('~')>0}   // v34: المدير بيعاين شاشة حد تاني
 function bg(fn,args,ok,fail){if(VA()&&!READ_FNS[fn]){toast('👁️ معاينة بس – الدوسة دي مش بتتسجل',true);setTimeout(()=>{try{hideUndo()}catch(e){}},50);setTimeout(()=>fresh(0,false),600);return}google.script.run.withSuccessHandler(r=>{ok&&ok(r)}).withFailureHandler(e=>{const m=String(e.message||e).replace(/^Error:\s*/,'');fail?fail(m):toast(m,true)})[fn].apply(null,[K].concat(args||[]))}
 function getPos(cb){
@@ -997,18 +997,26 @@ function idbResume(){
 
 /* ---------- v38: عرض الفيديو جوه التطبيق (ملء الشاشة، من غير ما يفتح درايف) ---------- */
 let VTMR=0;
+// v40: التطبيق بيجيب ملف الفيديو نفسه ويشغّله بمشغّل التليفون (من أول مرة، من غير مشغّل درايف). الفيديو الكبير قوي بس بيفتح بمشغّل درايف
+const VCACHE={}; let VSEQ=0;
 function openVid(f){
-  // v39: على طول بمشغّل درايف جوه التطبيق (التشغيل المباشر من درايف مش بيشتغل وكان بيضيّع وقت)، و«بيحمّل» بتختفي أول ما المشغّل يفتح
-  const b=$('vbB'), id=encodeURIComponent(f);
-  b.innerHTML='<div class="ld" id="vbL">⏳ بيحمّل الفيديو…</div><iframe allow="autoplay; fullscreen" allowfullscreen src="https:\/\/drive.google.com/file/d/'+id+'/preview"></iframe>';
-  const fr=b.querySelector('iframe'), hide=()=>{const l=$('vbL');l&&l.remove()};
-  fr.onload=hide; clearTimeout(VTMR); VTMR=setTimeout(hide,6000);
+  const b=$('vbB'), seq=++VSEQ;
   $('vbox').style.display='flex';
   try{history.pushState({vid:1},'')}catch(e){}
+  const play=u=>{if(seq!==VSEQ)return;b.innerHTML='<video controls autoplay playsinline preload="auto"></video>';const v=b.querySelector('video');v.src=u;v.play().catch(()=>{})};
+  if(VCACHE[f])return play(VCACHE[f]);
+  b.innerHTML='<div class="ld" id="vbL">⏳ بيحمّل الفيديو…</div>';
+  const drive=()=>{if(seq!==VSEQ)return;b.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen src="https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/preview"></iframe>'};
+  post('apiVidGet',[K,f]).then(r=>{
+    if(seq!==VSEQ)return;
+    if(!r||r.big||!r.b64)return drive();
+    const bin=atob(r.b64), n=bin.length, a=new Uint8Array(n); for(let i=0;i<n;i++)a[i]=bin.charCodeAt(i);
+    VCACHE[f]=URL.createObjectURL(new Blob([a],{type:r.mime||'video/mp4'})); play(VCACHE[f]);
+  },()=>drive());
 }
 function closeVid(fromPop){
   if($('vbox').style.display!=='flex')return;
-  clearTimeout(VTMR);const v=$('vbB').querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}
+  VSEQ++;clearTimeout(VTMR);const v=$('vbB').querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}
   $('vbB').innerHTML='';$('vbox').style.display='none';
   if(!fromPop){try{if(history.state&&history.state.vid)history.back()}catch(e){}}
 }
@@ -1041,7 +1049,7 @@ function renderTod(){
 /* ---------- v36: كاميرا فيديو جوه التطبيق – جودة أخف (دقيقة ≈ 10 ميجا) فبيترفع في ثواني ---------- */
 const CAM_MAX=90, CAM_VBR=1200000, CAM_ABR=64000;
 let CAM=null;
-function camOK(){return !!(D&&D.user&&D.user.admin&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
+function camOK(){return !!(D&&D.user&&UP().act&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
 function camType(){const t=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];for(const x of t)try{if(MediaRecorder.isTypeSupported(x))return x}catch(e){}return ''}
 function camVid(){
   if(!PROOF)return;
