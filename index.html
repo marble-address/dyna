@@ -175,6 +175,15 @@
   #cam .r2{display:flex;gap:10px;width:100%;max-width:420px}
   #cam .r2 button{flex:1;font-size:17px;padding:15px 6px;border-radius:12px;border:0;font-family:Arial}
   #cam .ok{background:#065A36;color:#fff} #cam .no{background:#333;color:#fff}
+
+  /* v38: الفيديو بيتعرض جوه التطبيق ملء الشاشة */
+  #vbox{position:fixed;inset:0;background:#000;z-index:70;display:none;flex-direction:column}
+  #vbox .vt{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;color:#fff;font-family:Arial;font-size:14px}
+  #vbox .vt button{background:#ffffff26;border:0;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
+  #vbox .vb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+  #vbox video{width:100%;height:100%;object-fit:contain;background:#000}
+  #vbox iframe{width:100%;height:100%;border:0;background:#000}
+  #vbox .ld{position:absolute;color:#e8dcb5;font-family:Arial;font-size:14px}
 </style>
 </head>
 <body>
@@ -247,6 +256,7 @@
   <input id="cusQ" placeholder="دوّر على عميل" oninput="renderCusList()">
   <div id="cusList" style="margin-top:8px"></div>
 </div>
+<div id="vbox"><div class="vt"><span>🎥 فيديو التنزيل</span><button onclick="closeVid()" aria-label="قفل">✕</button></div><div class="vb" id="vbB"></div></div>
 <div id="cam"><video id="camV" playsinline muted autoplay></video>
 <div class="ct"><button class="cx" onclick="camClose()">✕</button><span class="tm" id="camT">00:00 / 01:30</span><span style="width:44px"></span></div>
 <div class="cb" id="camB"></div></div>
@@ -314,7 +324,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v37';
+const APPV='v38';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -703,7 +713,7 @@ function todayTrips(){
 function thumbsHtml(r,edit){
   const ups=UPQ.filter(q=>q.trip===r.id&&q.st!=='done');
   const h=(r.ph||[]).map(f=>`<a href="${fview(f)}" target="_blank" style="background-image:url('${thumb(f)}')">${edit?`<button class="x" onclick="event.preventDefault();event.stopPropagation();delMedia('${esc(r.id)}','${esc(f)}')" aria-label="مسح">×</button>`:''}</a>`).join('')+
-    (r.vid||[]).map(f=>`<a class="vd" href="${fview(f)}" target="_blank">فيديو</a>`).join('')+
+    (r.vid||[]).map(f=>`<a class="vd" href="${fview(f)}" onclick="event.preventDefault();event.stopPropagation();openVid('${esc(f)}')">فيديو</a>`).join('')+
     ups.map(q=>`<span class="th up ${q.kind==='vid'?'vd':''}" style="${q.url?`background-image:url('${q.url}')`:''}">${q.st==='err'?'ما اترفعش':(q.kind==='vid'?(q.prog||0)+'%':'⏳')}</span>`).join('');
   return h?`<div class="ths">${h}</div>`:'';
 }
@@ -983,6 +993,29 @@ function idbResume(){
 }
 
 
+
+
+/* ---------- v38: عرض الفيديو جوه التطبيق (ملء الشاشة، من غير ما يفتح درايف) ---------- */
+let VTMR=0;
+function openVid(f){
+  const b=$('vbB'), id=encodeURIComponent(f);
+  b.innerHTML='<div class="ld">⏳ بيحمّل الفيديو…</div><video controls autoplay playsinline preload="auto"></video>';
+  $('vbox').style.display='flex';
+  const v=b.querySelector('video'); let ok=false;
+  const alt=()=>{if(ok||$('vbox').style.display!=='flex')return;ok=true;clearTimeout(VTMR);
+    b.innerHTML='<div class="ld">⏳ بيحمّل الفيديو…</div><iframe allow="autoplay; fullscreen" allowfullscreen src="https:\/\/drive.google.com/file/d/'+id+'/preview"></iframe>'};
+  v.onloadeddata=()=>{ok=true;clearTimeout(VTMR);const l=b.querySelector('.ld');l&&l.remove()};
+  v.onerror=alt; VTMR=setTimeout(alt,8000);
+  v.src='https:\/\/drive.usercontent.google.com/download?id='+id+'&export=download';
+  try{history.pushState({vid:1},'')}catch(e){}
+}
+function closeVid(fromPop){
+  if($('vbox').style.display!=='flex')return;
+  clearTimeout(VTMR);const v=$('vbB').querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}
+  $('vbB').innerHTML='';$('vbox').style.display='none';
+  if(!fromPop){try{if(history.state&&history.state.vid)history.back()}catch(e){}}
+}
+window.addEventListener('popstate',()=>closeVid(true));
 
 /* ---------- v37: «اليوم» للمتابعة (أحمد كامل) والمستودع (أكرم) والمالية (أشرف) – بصمة السواق + ردود اليوم، مشاهدة بس ---------- */
 function TODV(){return !!(D&&D.user&&['متابعة','مستودع','مالية'].indexOf(D.user.role)>=0&&UP().view)}
