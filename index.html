@@ -329,7 +329,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v44';
+const APPV='v45';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -1182,7 +1182,7 @@ function mkMap(el,key){
 }
 function mk(lat,lng,txt,cls){return L.marker([lat,lng],{icon:L.divIcon({className:'',html:`<div class="mk ${cls||''}">${txt}</div>`,iconSize:[22,22],iconAnchor:[11,11]})})}
 
-/* ---------- v44: نقط التنزيل على خط السير بإسم العميل بدل الرقم، والدوس عليها بيقول التفاصيل (للمدير الأول) ---------- */
+/* ---------- v44: نقط التنزيل على خط السير بإسم العميل بدل الرقم، والدوس عليها بيقول التفاصيل (للكل من v45) ---------- */
 function stopMk(s){
   const u=s.u, t=D.trips.find(x=>x.id===u.id)||{}, cus=u.cus||t.to||u.id, cls=s.f?'f':(s.a?'a':'');
   const m=L.marker([s.la,s.lo],{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div style="position:relative"><div class="mkd ${cls}"></div><div class="mkn ${cls}">${esc(cus)}</div></div>`,iconSize:null,iconAnchor:[0,0]})});
@@ -1269,7 +1269,7 @@ function renderRoute(live){
     if(WH){L.circle([WH.lat,WH.lng],{radius:WH_R,color:'#B59433',weight:1,fillColor:'#B59433',fillOpacity:.12}).addTo(RLG);L.marker([WH.lat,WH.lng],{zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="whm">🏭 المستودع</div>',iconSize:null,iconAnchor:[42,34]})}).addTo(RLG).bindPopup('<div class="tpop">🏭 <b>المستودع</b></div>')}
     cs.filter(c=>!WH||c.name!==WH.name).forEach(c=>L.circleMarker([c.lat,c.lng],{radius:5,color:'#fff',weight:1,fillColor:'#8a7d5a',fillOpacity:.9}).addTo(RLG).bindPopup(esc(c.name||'')));
     if(coords.length>1)L.polyline(coords,{color:'#065A36',weight:5,opacity:.85}).addTo(RLG);
-    stops.forEach(s=>{if(D.user.role==='مدير'){stopMk(s).addTo(RLG)}else mk(s.la,s.lo,s.i,s.f?'f':(s.a?'a':'')).addTo(RLG)});
+    stops.forEach(s=>stopMk(s).addTo(RLG));
     if(coords.length){
       const p=coords[coords.length-1];
       if(!RTRUCK){RTRUCK=L.marker(p,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="truck">🚚</div>',iconSize:[36,36],iconAnchor:[18,18]})}).addTo(m);RTRUCK.bindPopup('',{maxWidth:280});RTRUCK.on('click',truckInfo)}
