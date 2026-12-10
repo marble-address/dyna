@@ -336,7 +336,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v46';
+const APPV='v47';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -1122,11 +1122,17 @@ function dnState(r){
     const c=cusOf(dn), ll=cusLL(c), lat=dn.dLa!==''&&dn.dLa!==undefined?+dn.dLa:(ll&&ll.lat), lng=dn.dLa!==''&&dn.dLa!==undefined?+dn.dLo:(ll&&ll.lng);
     o.so=trip(dn).so||'';
     if(lat!=null&&lat!==''&&!isNaN(lat)&&distM(last.la,last.lo,lat,lng)<=300)return Object.assign(o,{ic:'📦',bg:'#E6F1FB',c:'#0C447C',t1:'عند العميل · تم التنزيل',t2:c});
-    return Object.assign(o,{ic:'↩️',bg:'#EEEDFE',c:'#3C3489',t1:'في الطريق للمستودع',t2:'بعد التنزيل عند '+c});
+    const dS=String(dn.dAt||''), dTm=dS.slice(11).replace(/^(\d):/,'0$1:'), dT=dTm?(Date.parse(dS.slice(0,10)+'T'+dTm+':00+03:00')||0):0, back=dT&&(Date.now()-dT)<120*60000;
+    if(back&&!dnStill(pts))return Object.assign(o,{ic:'↩️',bg:'#EEEDFE',c:'#3C3489',t1:'في الطريق للمستودع',t2:'بعد التنزيل عند '+c});
+    return Object.assign(o,{ic:'🅿️',bg:'#FAEEDA',c:'#854F0B',t1:'واقف خارج المستودع',t2:'آخر تنزيل عند '+c+(dTm?' '+hm2(dTm):'')});
   }
   if(!last)return Object.assign(o,{ic:'📍',bg:'#F1EFE8',c:'#444441',t1:'حاضر',t2:'لسه مفيش موقع متسجل النهارده'});
-  return Object.assign(o,{ic:'🚚',t1:'خارج المستودع',t2:'مفيش رد مفتوح دلوقتي'});
+  return Object.assign(o,dnStill(pts)?{ic:'🅿️',t1:'واقف خارج المستودع',t2:'مفيش رد مفتوح دلوقتي'}:{ic:'🚚',t1:'خارج المستودع',t2:'مفيش رد مفتوح دلوقتي'});
 }
+// v47: واقف = آخر نقط في نفس المكان (أقل من 120 م) لمدة 15 دقيقة أو أكتر
+function dnMin(t){const p=String(t||'').split(':');return +p[0]*60+ +p[1]}
+function dnStill(pts){if(pts.length<2)return false;const L=pts[pts.length-1];let first=L.t;for(let i=pts.length-1;i>=0;i--){if(distM(pts[i].la,pts[i].lo,L.la,L.lo)>120)break;first=pts[i].t}return dnMin(L.t)-dnMin(first)>=15}
+function dnStale(s){if(!s.last||s.t1==='خارج الدوام')return 0;const n=new Date(),age=n.getHours()*60+n.getMinutes()-dnMin(s.last.t);return age>=20?age:0}
 function dnAgo(t){if(!t)return '';const n=new Date(),p=t.split(':');const d=Math.round((n.getHours()*60+n.getMinutes())-(+p[0]*60+ +p[1]));return d<=0?'الآن':d<60?'منذ '+d+' د':'آخر تحديث '+hm2(t)}
 function dnDraw(){
   const el=dnEl(); if(!el)return;
@@ -1134,7 +1140,8 @@ function dnDraw(){
   const s=dnState(r), L1=s.last, key=L1?(+L1.la).toFixed(4)+','+(+L1.lo).toFixed(4):'';
   el.innerHTML=`<div class="dnow"><div class="h"><span>مكان الديانة الآن · ${esc(s.n)}</span><span>${L1?'↻ '+dnAgo(L1.t):''}</span></div>
    <div class="m"><div class="ic" style="background:${s.bg};color:${s.c}">${s.ic}</div><div><div class="t1">${s.t1}</div>${s.t2?`<div class="t2" style="color:${s.c}">${esc(s.t2)}</div>`:''}</div></div>
-   ${L1?`<div class="ad">📍 الموقع الحالي: <span id="dnAd">${GEO[key]||'⏳ بيجيب العنوان…'}</span>${s.so?' · '+esc(s.so):''}</div>`:''}
+   ${dnStale(s)?`<div style="margin-top:8px;background:#FCEBEB;color:#A32D2D;border-radius:9px;padding:7px 10px;font-size:12px;line-height:1.5">⚠️ موبايل ${esc(s.n)} مش بيبعت موقع من ${hm2(L1.t)} – ده آخر مكان معروف، مش مكانه دلوقتي</div>`:''}
+   ${L1?`<div class="ad">📍 ${dnStale(s)||s.t1==='خارج الدوام'?'آخر موقع معروف':'الموقع الحالي'}: <span id="dnAd">${GEO[key]||'⏳ بيجيب العنوان…'}</span>${s.so?' · '+esc(s.so):''}</div>`:''}
    ${UP().view?`<button class="mb" onclick="show('route')">🗺️ افتح الخريطة</button>`:''}</div>`;
   if(L1&&!GEO[key])fetch('https:\/\/nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=ar&lat='+L1.la+'&lon='+L1.lo)
     .then(x=>x.json()).then(j=>{const a=j.address||{};
