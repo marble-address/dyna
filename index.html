@@ -162,6 +162,9 @@
   .tpop{font-family:Arial;font-size:13px;line-height:1.7;min-width:190px;text-align:right;direction:rtl}
   .mk{background:var(--g);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:11px;font-family:Arial;border:2px solid #fff}
   .mk.f{background:var(--red)}.mk.a{background:var(--gold)}
+  .mkn{background:var(--g);color:#fff;border:2px solid #fff;border-radius:14px;padding:2px 8px;font-size:12px;font-family:Arial;white-space:nowrap;box-shadow:0 2px 6px #0004;display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;position:absolute;left:0;bottom:9px;transform:translateX(-50%)}
+  .mkd{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--g);border:2px solid #fff;box-shadow:0 1px 4px #0006}.mkd.f{background:var(--red)}.mkd.a{background:var(--gold)}
+  .mkn.f{background:var(--red)}.mkn.a{background:var(--gold)}
 
   /* v36: كاميرا الفيديو جوه التطبيق (جودة أخف) */
   #cam{position:fixed;inset:0;background:#000;z-index:60;display:none;flex-direction:column;color:#fff;font-family:Arial}
@@ -326,7 +329,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v43';
+const APPV='v44';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -1179,6 +1182,26 @@ function mkMap(el,key){
 }
 function mk(lat,lng,txt,cls){return L.marker([lat,lng],{icon:L.divIcon({className:'',html:`<div class="mk ${cls||''}">${txt}</div>`,iconSize:[22,22],iconAnchor:[11,11]})})}
 
+/* ---------- v44: نقط التنزيل على خط السير بإسم العميل بدل الرقم، والدوس عليها بيقول التفاصيل (للمدير الأول) ---------- */
+function stopMk(s){
+  const u=s.u, t=D.trips.find(x=>x.id===u.id)||{}, cus=u.cus||t.to||u.id, cls=s.f?'f':(s.a?'a':'');
+  const m=L.marker([s.la,s.lo],{zIndexOffset:400,icon:L.divIcon({className:'',html:`<div style="position:relative"><div class="mkd ${cls}"></div><div class="mkn ${cls}">${esc(cus)}</div></div>`,iconSize:null,iconAnchor:[0,0]})});
+  m.bindPopup(()=>stopPop(u,t,cus),{maxWidth:280});
+  return m;
+}
+function stopPop(u,t,cus){
+  const st=(UST[u.st]||UST[''])[0];
+  const times=[u.sAt?'🚚 اتحرك '+hm(u.sAt):'',u.aAt?'📍 وصل '+hm(u.aAt):'',u.dAt?'✅ نزّل '+hm(u.dAt):''].filter(String).map(x=>`<div>${x}</div>`).join('');
+  const med=[(u.ph||[]).length?(u.ph||[]).length+' صور':'',(u.vid||[]).length?(u.vid||[]).length+' فيديو':''].filter(String).join(' + ');
+  return `<div class="tpop"><b>👤 ${esc(cus)}</b>
+   ${t.id?`<div>${esc(t.from||'')} ← ${esc(t.to||'')}</div><div><b style="color:var(--g)">${esc(t.so||'')}</b> – ${esc(t.type||'')} – ${t.count||1} رد${t.kind==='خارجي'?' خارجي':''}</div>`:''}
+   <div>الحالة: ${st}</div>${times}
+   ${med?`<div>📷 ${med}</div>`:'<div style="color:#999">من غير صور</div>'}
+   ${u.dist!==''&&u.dist>UD().far?`<div style="color:var(--red)">⚠️ نزّل بعيد عن موقع العميل ${num(u.dist)} م</div>`:''}
+   ${u.note?`<div>📝 ${esc(u.note)}</div>`:''}
+   <button onclick="openCus('${esc(cus)}')" style="margin-top:6px;width:100%;border:1px solid var(--bd);background:var(--beige);color:var(--g);border-radius:10px;padding:7px;font-family:Arial;font-size:13px">📋 كارت العميل (الصور والفيديو)</button></div>`;
+}
+
 /* ---------- خط السير ---------- */
 function ymd(d){const p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function renderRouteDays(){
@@ -1237,7 +1260,7 @@ function renderRoute(live){
     RMAP=null;RLG=null;RTRUCK=null;RFIT=false;
   }
   const coords=pts.map(p=>[p.la,p.lo]);
-  const stops=unl.map((u,i)=>({i:i+1,la:u.dLa!==''?u.dLa:u.aLa,lo:u.dLa!==''?u.dLo:u.aLo,f:u.dist!==''&&u.dist>UD().far,a:u.st!=='تم التنزيل'})).filter(s=>s.la!=='');
+  const stops=unl.map((u,i)=>({i:i+1,u:u,la:u.dLa!==''?u.dLa:u.aLa,lo:u.dLa!==''?u.dLo:u.aLo,f:u.dist!==''&&u.dist>UD().far,a:u.st!=='تم التنزيل'})).filter(s=>s.la!=='');
   const cs=Object.values(UD().cus||{}).filter(c=>c.lat!==''&&c.lat!==undefined);
   loadLeaflet(()=>{
     if(!$('rMap'))return;
@@ -1246,7 +1269,7 @@ function renderRoute(live){
     if(WH){L.circle([WH.lat,WH.lng],{radius:WH_R,color:'#B59433',weight:1,fillColor:'#B59433',fillOpacity:.12}).addTo(RLG);L.marker([WH.lat,WH.lng],{zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="whm">🏭 المستودع</div>',iconSize:null,iconAnchor:[42,34]})}).addTo(RLG).bindPopup('<div class="tpop">🏭 <b>المستودع</b></div>')}
     cs.filter(c=>!WH||c.name!==WH.name).forEach(c=>L.circleMarker([c.lat,c.lng],{radius:5,color:'#fff',weight:1,fillColor:'#8a7d5a',fillOpacity:.9}).addTo(RLG).bindPopup(esc(c.name||'')));
     if(coords.length>1)L.polyline(coords,{color:'#065A36',weight:5,opacity:.85}).addTo(RLG);
-    stops.forEach(s=>mk(s.la,s.lo,s.i,s.f?'f':(s.a?'a':'')).addTo(RLG));
+    stops.forEach(s=>{if(D.user.role==='مدير'){stopMk(s).addTo(RLG)}else mk(s.la,s.lo,s.i,s.f?'f':(s.a?'a':'')).addTo(RLG)});
     if(coords.length){
       const p=coords[coords.length-1];
       if(!RTRUCK){RTRUCK=L.marker(p,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="truck">🚚</div>',iconSize:[36,36],iconAnchor:[18,18]})}).addTo(m);RTRUCK.bindPopup('',{maxWidth:280});RTRUCK.on('click',truckInfo)}
