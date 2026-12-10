@@ -127,6 +127,11 @@
   .jt .jx,.jt .jm{border:0}
   .jt .js.bad .jd{background:var(--red);border-color:var(--red)}
   .jt .ex .jx{font-size:12px;color:#666}
+  .dnow{background:#fff;border:1.5px solid var(--g);border-radius:14px;padding:11px 13px;margin-bottom:10px}
+  .dnow .h{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#777;margin-bottom:7px}
+  .dnow .m{display:flex;align-items:center;gap:10px}.dnow .ic{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
+  .dnow .t1{font-size:16px;color:#222}.dnow .t2{font-size:13px;margin-top:2px}.dnow .ad{font-size:12px;color:#666;margin-top:8px;line-height:1.5}
+  .dnow .mb{margin-top:9px;width:100%;border:1px solid var(--bd);background:var(--beige);color:var(--g);border-radius:10px;padding:8px;font-family:Arial;font-size:13px}
   .ucard{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
   .ucard.go{border:1.5px solid var(--gold)}
   .ucard .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -239,6 +244,7 @@
 
 <!-- التنزيل (السواق) -->
 <div class="view" id="v-unl">
+  <div id="dnowU"></div>
   <div id="attBox"></div>
   <div id="earn"></div>
   <button class="newbtn" id="newTrip" onclick="openNewTrip()">🚚 ابدأ رحلة جديدة</button>
@@ -250,6 +256,7 @@
 
 <!-- خط السير (المدير / المستودع / المالية / المتابعة) -->
 <div class="view" id="v-tod">
+  <div id="dnowT"></div>
   <div id="todAtt"></div>
   <h3 id="todTitle">ردود اليوم</h3>
   <div id="todList"></div>
@@ -329,7 +336,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v45';
+const APPV='v46';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -729,6 +736,7 @@ function thumbsHtml(r,edit){
 let PMODAL=false;
 function stpHtml(st){const i={'':0,'في الطريق':1,'وصل':2,'تم التنزيل':3}[st||'']||0;return `<div class="stp">${['اتسجل','في الطريق','وصل','اتنزّل'].map((n,j)=>`<div class="${j<=i?'on':''}"><i></i>${n}</div>`).join('')}</div>`}
 function renderUnl(){
+  safe(renderDNow,'مكان الديانة');
   setTimeout(()=>{try{vPrefetch()}catch(e){}},1500);
   if(!UP().act)return;
   safe(renderAtt,'البصمة'); safe(renderUpq,'الرفع');
@@ -1079,6 +1087,62 @@ function truckInfo(){
     }).catch(()=>{if(RTRUCK&&RTRUCK.isPopupOpen())RTRUCK.setPopupContent(box('مش قادر يجيب العنوان دلوقتي'))});
 }
 
+/* ---------- v46: «مكان الديانة الآن» أول شاشة «اليوم» – للمدير (محمود) والمتابعة (أحمد كامل) والمستودع (أكرم) ---------- */
+let DN=null,DNT=null,DNAT=0;
+function DNV(){return !!(D&&D.user&&(MGR()||(TODV()&&['متابعة','مستودع'].indexOf(D.user.role)>=0)))}
+function dnEl(){return $(VIEW==='tod'?'dnowT':'dnowU')}
+function renderDNow(){
+  if(!DNV())return;
+  if(!DN)DN=rCache(D.today);
+  dnDraw();
+  if(Date.now()-DNAT>25000){DNAT=Date.now();rFetch(D.today,r=>{DN=r;dnDraw()})}
+  if(!DNT)DNT=setInterval(()=>{if(document.hidden||(VIEW!=='tod'&&VIEW!=='unl')||!DNV())return;DNAT=Date.now();rFetch(D.today,r=>{DN=r;dnDraw()})},60000);
+}
+function dnState(r){
+  const att=(r.att||[]).filter(a=>a.n&&a.n.indexOf('(تجربة)')<0);
+  const names=Array.from(new Set(att.map(a=>a.n).concat((r.pts||[]).map(p=>p.n)).filter(n=>n&&n.indexOf('(تجربة)')<0&&n!==(MGR()?D.user.name:''))));
+  const n=names.find(x=>x===D.driver)||names[0]||'محمد عبدالله';
+  const a=att.filter(x=>x.n===n), lastA=a[a.length-1], pts=(r.pts||[]).filter(p=>p.n===n&&p.la!==''), last=pts[pts.length-1];
+  const unl=(r.unl||[]).filter(u=>u.by===n||!u.by).sort((x,y)=>(x.dAt||x.aAt||x.sAt||'').localeCompare(y.dAt||y.aAt||y.sAt||''));
+  const trip=u=>D.trips.find(x=>x.id===u.id)||{}, cusOf=u=>u.cus||trip(u).to||'';
+  const cusLL=c=>{const cs=UD().cus||{},k=Object.keys(cs).find(x=>x.trim()===String(c).trim()),v=k&&cs[k];return v&&v.lat!==''&&v.lat!==undefined?{lat:+v.lat,lng:+v.lng}:null};
+  const WH=whLoc(), atWH=WH&&last?whSince(pts,WH):'';
+  const o={n:n,last:last,ic:'🚚',bg:'#FAEEDA',c:'#854F0B',t1:'',t2:'',so:''};
+  const go=unl.filter(u=>u.st==='في الطريق'||u.st==='وصل').pop();
+  if(go){
+    const c=cusOf(go), ll=cusLL(c), near=ll&&last&&distM(last.la,last.lo,ll.lat,ll.lng)<=300;o.so=trip(go).so||'';
+    if(go.st==='وصل'||near)return Object.assign(o,{ic:'📦',bg:'#E6F1FB',c:'#0C447C',t1:'عند العميل · جاري التنزيل',t2:c});
+    return Object.assign(o,{ic:'🚚',t1:'في الطريق إلى العميل',t2:c});
+  }
+  if(atWH)return Object.assign(o,{ic:'🏭',bg:'#E1F5EE',c:'#085041',t1:'في المستودع الآن',t2:'من '+hm2(atWH)});
+  const off=!lastA||lastA.type!=='حضور';
+  if(off&&(!last||!a.length||last.t<=(lastA?lastA.t:'99')))return Object.assign(o,{ic:'🌙',bg:'#F1EFE8',c:'#444441',t1:'خارج الدوام',t2:lastA?'انصرف '+hm2(lastA.t)+(lastA.auto?' (تلقائي)':''):'لسه ما سجلش حضور النهارده'});
+  const dn=unl.filter(u=>u.st==='تم التنزيل').pop();
+  if(dn&&last){
+    const c=cusOf(dn), ll=cusLL(c), lat=dn.dLa!==''&&dn.dLa!==undefined?+dn.dLa:(ll&&ll.lat), lng=dn.dLa!==''&&dn.dLa!==undefined?+dn.dLo:(ll&&ll.lng);
+    o.so=trip(dn).so||'';
+    if(lat!=null&&lat!==''&&!isNaN(lat)&&distM(last.la,last.lo,lat,lng)<=300)return Object.assign(o,{ic:'📦',bg:'#E6F1FB',c:'#0C447C',t1:'عند العميل · تم التنزيل',t2:c});
+    return Object.assign(o,{ic:'↩️',bg:'#EEEDFE',c:'#3C3489',t1:'في الطريق للمستودع',t2:'بعد التنزيل عند '+c});
+  }
+  if(!last)return Object.assign(o,{ic:'📍',bg:'#F1EFE8',c:'#444441',t1:'حاضر',t2:'لسه مفيش موقع متسجل النهارده'});
+  return Object.assign(o,{ic:'🚚',t1:'خارج المستودع',t2:'مفيش رد مفتوح دلوقتي'});
+}
+function dnAgo(t){if(!t)return '';const n=new Date(),p=t.split(':');const d=Math.round((n.getHours()*60+n.getMinutes())-(+p[0]*60+ +p[1]));return d<=0?'الآن':d<60?'منذ '+d+' د':'آخر تحديث '+hm2(t)}
+function dnDraw(){
+  const el=dnEl(); if(!el)return;
+  const r=DN; if(!r){el.innerHTML='<div class="dnow"><div class="h"><span>مكان الديانة الآن</span><span>⏳ بيحدّث…</span></div></div>';return}
+  const s=dnState(r), L1=s.last, key=L1?(+L1.la).toFixed(4)+','+(+L1.lo).toFixed(4):'';
+  el.innerHTML=`<div class="dnow"><div class="h"><span>مكان الديانة الآن · ${esc(s.n)}</span><span>${L1?'↻ '+dnAgo(L1.t):''}</span></div>
+   <div class="m"><div class="ic" style="background:${s.bg};color:${s.c}">${s.ic}</div><div><div class="t1">${s.t1}</div>${s.t2?`<div class="t2" style="color:${s.c}">${esc(s.t2)}</div>`:''}</div></div>
+   ${L1?`<div class="ad">📍 الموقع الحالي: <span id="dnAd">${GEO[key]||'⏳ بيجيب العنوان…'}</span>${s.so?' · '+esc(s.so):''}</div>`:''}
+   ${UP().view?`<button class="mb" onclick="show('route')">🗺️ افتح الخريطة</button>`:''}</div>`;
+  if(L1&&!GEO[key])fetch('https:\/\/nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=ar&lat='+L1.la+'&lon='+L1.lo)
+    .then(x=>x.json()).then(j=>{const a=j.address||{};
+      const parts=[a.road?'شارع '+a.road.replace(/^شارع\s*/,''):'',a.neighbourhood||a.quarter||'',a.suburb?'حي '+a.suburb.replace(/^حي\s*/,''):'',a.city||a.town||''].filter(String);
+      GEO[key]=esc(parts.filter((x,i)=>parts.indexOf(x)===i).join('، ')||j.display_name||'مش معروف');if($('dnAd'))$('dnAd').innerHTML=GEO[key]})
+    .catch(()=>{if($('dnAd'))$('dnAd').textContent='مش قادر يجيب العنوان دلوقتي'});
+}
+
 /* ---------- v37: «اليوم» للمتابعة (أحمد كامل) والمستودع (أكرم) والمالية (أشرف) – بصمة السواق + ردود اليوم، مشاهدة بس ---------- */
 function TODV(){return !!(D&&D.user&&['متابعة','مستودع','مالية'].indexOf(D.user.role)>=0&&UP().view)}
 function drvAttHtml(){
@@ -1091,6 +1155,7 @@ function drvAttHtml(){
     return `<div class="attc"><span class="dot ${on?'':'off'}"></span><div style="flex:1;font-size:13px"><b>👷 ${esc(n)}</b> – ${txt}</div></div>`}).join('');
 }
 function renderTod(){
+  safe(renderDNow,'مكان الديانة');
   setTimeout(()=>{try{vPrefetch()}catch(e){}},1500);
   if(!TODV())return;
   $('todAtt').innerHTML=drvAttHtml();
