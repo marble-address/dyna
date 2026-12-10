@@ -158,6 +158,8 @@
   .okf{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--lg);color:var(--g);margin-top:4px}
   .qbar{background:#FFF3CC;color:var(--yel);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}
 .truck{font-size:22px;width:36px;height:36px;line-height:36px;text-align:center;background:#fff;border:2px solid var(--g);border-radius:50%;box-shadow:0 2px 6px #0004}
+  .whm{background:#B59433;color:#fff;border:2px solid #fff;border-radius:16px;padding:3px 9px;font-size:13px;font-family:Arial;white-space:nowrap;box-shadow:0 2px 6px #0004;display:inline-block}
+  .tpop{font-family:Arial;font-size:13px;line-height:1.7;min-width:190px;text-align:right;direction:rtl}
   .mk{background:var(--g);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:11px;font-family:Arial;border:2px solid #fff}
   .mk.f{background:var(--red)}.mk.a{background:var(--gold)}
 
@@ -324,7 +326,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v41';
+const APPV='v42';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -1043,6 +1045,33 @@ function closeVid(fromPop){
 }
 window.addEventListener('popstate',()=>closeVid(true));
 
+
+/* ---------- v42: المستودع ثابت على الخريطة + الدوس على العربية بيقول مكانها (الشارع والحي) ---------- */
+const WH_R=150;
+function whLoc(){const cs=UD().cus||{};const n=Object.keys(cs).find(k=>k.trim()==='المستودع');const c=n&&cs[n];return c&&c.lat!==''&&c.lat!==undefined?{name:n,lat:+c.lat,lng:+c.lng}:null}
+function whSince(pts,WH){
+  if(!WH||!pts.length)return '';const L1=pts[pts.length-1];if(distM(L1.la,L1.lo,WH.lat,WH.lng)>WH_R)return '';
+  let t=L1.t;for(let i=pts.length-1;i>=0;i--){if(distM(pts[i].la,pts[i].lo,WH.lat,WH.lng)>WH_R)break;t=pts[i].t}return t;
+}
+const GEO={};
+function truckInfo(){
+  if(!RTRUCK||!RDATA)return;
+  const ll=RTRUCK.getLatLng(), pts=RDATA.pts.filter(p=>p.n===RNAME&&p.la!==''), last=pts[pts.length-1], WH=whLoc();
+  const inWH=WH&&distM(ll.lat,ll.lng,WH.lat,WH.lng)<=WH_R, since=inWH?whSince(pts,WH):'';
+  const gm='https:\/\/www.google.com/maps?q='+ll.lat.toFixed(6)+','+ll.lng.toFixed(6);
+  const box=a=>`<div class="tpop"><b>🚚 ${esc(RNAME||'')}</b>${inWH?`<div style="color:#8a6a1c">🏭 واقف في المستودع${since?' من '+hm2(since):''}</div>`:''}<div>📍 ${a}</div>${last?`<div style="color:#777">آخر تحديث ${hm2(last.t)}</div>`:''}<a href="${gm}" target="_blank">افتح في خرائط جوجل</a></div>`;
+  const key=ll.lat.toFixed(4)+','+ll.lng.toFixed(4);
+  RTRUCK.setPopupContent(box(GEO[key]||'⏳ بيجيب العنوان…')).openPopup();
+  if(GEO[key])return;
+  fetch('https:\/\/nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=ar&lat='+ll.lat+'&lon='+ll.lng)
+    .then(r=>r.json()).then(j=>{const a=j.address||{};
+      const parts=[a.road?'شارع '+a.road.replace(/^شارع\s*/,''):'',a.neighbourhood||a.quarter||'',a.suburb?'حي '+a.suburb.replace(/^حي\s*/,''):'',a.city||a.town||''].filter(String);
+      const uniq=parts.filter((x,i)=>parts.indexOf(x)===i);
+      GEO[key]=esc(uniq.join('، ')||j.display_name||'مش معروف');
+      if(RTRUCK&&RTRUCK.isPopupOpen())RTRUCK.setPopupContent(box(GEO[key]));
+    }).catch(()=>{if(RTRUCK&&RTRUCK.isPopupOpen())RTRUCK.setPopupContent(box('مش قادر يجيب العنوان دلوقتي'))});
+}
+
 /* ---------- v37: «اليوم» للمتابعة (أحمد كامل) والمستودع (أكرم) والمالية (أشرف) – بصمة السواق + ردود اليوم، مشاهدة بس ---------- */
 function TODV(){return !!(D&&D.user&&['متابعة','مستودع','مالية'].indexOf(D.user.role)>=0&&UP().view)}
 function renderTod(){
@@ -1187,7 +1216,8 @@ function renderRoute(live){
   unl.forEach((u,i)=>{const t=D.trips.find(x=>x.id===u.id)||{};tl.push([(u.dAt||u.aAt||u.sAt).slice(11,16),`<span>${i+1} – <span class="cus" onclick="openCus('${esc(u.cus||t.to||'')}')">${esc(u.cus||t.to||u.id)}</span> <span style="color:#666">${esc(t.so||'')}</span> · ${(UST[u.st]||UST[''])[0]}${u.ph.length?' · '+u.ph.length+' صور':''}${u.vid.length?' + فيديو':''}${u.dist!==''&&u.dist>UD().far?' <span class="flag">بعيد '+num(u.dist)+' م</span>':''}</span>`])});
   tl.sort((a,b)=>a[0].localeCompare(b[0]));
   const onway=unl.find(u=>u.st==='في الطريق'||u.st==='وصل'), last=pts[pts.length-1];
-  const liveH=last?`<div class="gps ${onway?'':'w'}" style="margin-bottom:8px">${onway?'🚚 في الطريق – ':''}آخر موقع ${hm2(last.t)}${RDATE===D.today?' · بيتحدث تلقائي كل 30 ثانية':''}</div>`:'';
+  const WH=whLoc(), atWH=whSince(pts,WH);
+  const liveH=last?`<div class="gps ${onway?'':'w'}" style="margin-bottom:8px">${atWH?'🏭 واقف في المستودع من '+hm2(atWH)+' – ':''}${onway?'🚚 في الطريق – ':''}آخر موقع ${hm2(last.t)}${RDATE===D.today?' · بيتحدث تلقائي كل 30 ثانية':''}</div>`:'';
   const chipsH=names.length>1?`<div class="chips">${names.map(n=>`<button class="${n===RNAME?'on':''}" onclick="RNAME='${esc(n)}';RMAP=null;renderRoute()">${esc(n)}</button>`).join('')}</div>`:'';
   const statsH=`<div>حضور<b>${inn?hm2(inn.t):'—'}</b></div><div>انصراف<b>${out?hm2(out.t):(inn&&RDATE<D.today?'لم يسجل':'—')}</b></div><div>اتنزّل<b>${done.length}/${unl.length}</b></div><div>ملاحظات<b style="color:${far.length?'var(--red)':'var(--g)'}">${far.length}</b></div>`;
   const tlH=tl.length?tl.map(x=>`<div><i>${hm2(x[0])}</i>${x[1]}</div>`).join(''):'<div>لسه مفيش حاجة متسجلة</div>';
@@ -1206,12 +1236,13 @@ function renderRoute(live){
     if(!$('rMap'))return;
     if(!RMAP){RMAP=mkMap($('rMap'),'route');RLG=L.layerGroup().addTo(RMAP);RTRUCK=null;RFIT=false}
     const m=RMAP; RLG.clearLayers();
-    cs.forEach(c=>L.circleMarker([c.lat,c.lng],{radius:5,color:'#fff',weight:1,fillColor:'#8a7d5a',fillOpacity:.9}).addTo(RLG).bindPopup(esc(c.name||'')));
+    if(WH){L.circle([WH.lat,WH.lng],{radius:WH_R,color:'#B59433',weight:1,fillColor:'#B59433',fillOpacity:.12}).addTo(RLG);L.marker([WH.lat,WH.lng],{zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="whm">🏭 المستودع</div>',iconSize:null,iconAnchor:[42,34]})}).addTo(RLG).bindPopup('<div class="tpop">🏭 <b>المستودع</b></div>')}
+    cs.filter(c=>!WH||c.name!==WH.name).forEach(c=>L.circleMarker([c.lat,c.lng],{radius:5,color:'#fff',weight:1,fillColor:'#8a7d5a',fillOpacity:.9}).addTo(RLG).bindPopup(esc(c.name||'')));
     if(coords.length>1)L.polyline(coords,{color:'#065A36',weight:5,opacity:.85}).addTo(RLG);
     stops.forEach(s=>mk(s.la,s.lo,s.i,s.f?'f':(s.a?'a':'')).addTo(RLG));
     if(coords.length){
       const p=coords[coords.length-1];
-      if(!RTRUCK){RTRUCK=L.marker(p,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="truck">🚚</div>',iconSize:[36,36],iconAnchor:[18,18]})}).addTo(m)}
+      if(!RTRUCK){RTRUCK=L.marker(p,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="truck">🚚</div>',iconSize:[36,36],iconAnchor:[18,18]})}).addTo(m);RTRUCK.bindPopup('',{maxWidth:280});RTRUCK.on('click',truckInfo)}
       else moveTruck(p);
     }else if(RTRUCK){m.removeLayer(RTRUCK);RTRUCK=null}
     const all=coords.concat(stops.map(s=>[s.la,s.lo]));
