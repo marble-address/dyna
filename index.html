@@ -285,7 +285,8 @@
 
 <script>
 /* ===== نسخة جيت هاب السريعة: الصفحة محفوظة على التليفون، والسيرفر (Apps Script) بيبعت البيانات بس ===== */
-const EXEC = 'https:\/\/script.google.com/macros/s/AKfycby0ufRAhJ41_ji2XBdV1DqCKGYnPIw7iuoWTj6wu9bfbTwDd6NyZUAkS2mN7-n0z6M/exec';
+const EXEC = 'https://ltibzubgyvprwgrwntnn.supabase.co/functions/v1/dyna-api';   // 11 ديسمبر: السيرفر اتنقل من Apps Script لـ Supabase
+const SBM = 'https://ltibzubgyvprwgrwntnn.supabase.co/storage/v1/object/public/dyna-media/';
 function getK(){
   const q=new URLSearchParams(location.search).get('k');
   let s='';try{s=localStorage.getItem('dyna_k')||''}catch(e){}
@@ -336,7 +337,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v47';
+const APPV='v48';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -650,8 +651,8 @@ function UP(){return UD().perms||{}}
 function hm(s){if(!s)return '';const t=s.slice(11,16)||s;let h=+t.slice(0,2);const m=t.slice(3,5);const ap=h>=12?'م':'ص';h=h%12||12;return h+':'+m+' '+ap}
 function hm2(t){if(!t)return '';let h=+t.slice(0,2);const ap=h>=12?'م':'ص';h=h%12||12;return h+':'+t.slice(3,5)+' '+ap}
 function nowS(){const d=new Date(),p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-function thumb(f){return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
-function fview(f){return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
+function thumb(f){if(String(f).indexOf('sb:')===0)return SBM+String(f).slice(3);return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
+function fview(f){if(String(f).indexOf('sb:')===0)return SBM+String(f).slice(3);return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
 const READ_FNS={apiInit:1,apiRoute:1,apiVidGet:1};
 function VA(){return String(K).indexOf('~')>0}   // v34: المدير بيعاين شاشة حد تاني
 function bg(fn,args,ok,fail){if(VA()&&!READ_FNS[fn]){toast('👁️ معاينة بس – الدوسة دي مش بتتسجل',true);setTimeout(()=>{try{hideUndo()}catch(e){}},50);setTimeout(()=>fresh(0,false),600);return}google.script.run.withSuccessHandler(r=>{ok&&ok(r)}).withFailureHandler(e=>{const m=String(e.message||e).replace(/^Error:\s*/,'');fail?fail(m):toast(m,true)})[fn].apply(null,[K].concat(args||[]))}
@@ -944,6 +945,14 @@ function shrink(file,cb){
 /* v35: الفيديو بيترفع من التليفون على جوجل درايف مباشرة (أسرع بكتير)، ولو ده ما نفعش بيرجع للطريقة القديمة لوحده */
 function upVideo(q,fin){
   const f=q.file, ty=f.type||'video/mp4';
+  /* v48: الفيديو بيترفع على Supabase مباشرة */
+  if(f.size>50*1024*1024){toast('الفيديو كبير – خليه أقل من 50 ميجا (حوالي دقيقة)',true);return fin(false)}
+  const putIt=(url,fid)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.setRequestHeader('x-upsert','true');
+    x.upload.onprogress=e=>{if(e.lengthComputable){q.prog=Math.min(99,Math.round(e.loaded*100/e.total));if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq()}};
+    x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiVidFin',['',q.trip,fid],r=>fin(true,(r&&r.fid)||fid),()=>fin(false));else fin(false)};
+    x.onerror=()=>fin(false);x.send(f)};
+  bg('apiVidSign',[q.trip,ty,f.size],r=>putIt(r.url,r.fid),()=>fin(false));
+  return;
   if(q.tok&&!q.su) return upRelay(q,q.tok,fin);       // فيديو قديم بدأ بالطريقة القديمة – يكمّل بيها
   if(q.su) return upDirect(q,fin);
   bg('apiVidStart2',[q.trip,ty,f.size],r=>{q.tok=r.tok;q.su=r.url;q.off=0;idbPut(q);upDirect(q,fin)},
@@ -1022,6 +1031,7 @@ function vBig(f,sz){VBIG[f]=sz||1;try{localStorage.setItem('dyna_vbig',JSON.stri
 async function vCacheGet(f){try{const c=await caches.open('dyna-vids'),r=await c.match('/vid/'+f);if(r)return URL.createObjectURL(await r.blob())}catch(e){}return ''}
 async function vCachePut(f,blob){try{const c=await caches.open('dyna-vids');await c.put('/vid/'+f,new Response(blob,{headers:{'Content-Type':blob.type}}));const ks=await c.keys();for(const k of ks.slice(0,Math.max(0,ks.length-20)))await c.delete(k)}catch(e){}}
 function vFetch(f){
+  if(String(f).indexOf('sb:')===0)return Promise.resolve(SBM+String(f).slice(3));
   if(VCACHE[f])return Promise.resolve(VCACHE[f]); if(VBIG[f])return Promise.resolve('');
   if(VPEND[f])return VPEND[f];
   return VPEND[f]=(async()=>{
