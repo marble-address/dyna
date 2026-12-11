@@ -337,7 +337,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v51';
+const APPV='v52';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -642,7 +642,9 @@ function renderAcc(){
     </div>`}).join('');
   $('payList').innerHTML=D.pays.length?D.pays.slice().reverse().map(p=>`<div class="trip"><div class="m"><div class="r1">${esc(p.id)} – ${mName(p.month)}</div><div class="r2">${esc(p.by)} – ${esc(p.at)}${p.notes?' – '+esc(p.notes):''}</div></div><div class="amt">${p.count} رد<b>${num(p.amount)}</b></div></div>`).join(''):'<div class="empty">لسه مفيش صرف</div>';
 }
-function printM(m){window.open(D.url+'?k='+encodeURIComponent(K)+'&print='+m,'_blank')}
+function printM(m){let w=$('prtV');if(!w){w=document.createElement('div');w.id='prtV';document.body.appendChild(w)}window.__prtH='';w.style.cssText='position:fixed;inset:0;z-index:9999;background:#F4EFE4;display:flex;flex-direction:column';w.innerHTML='<div style="display:flex;gap:8px;align-items:center;background:#065A36;color:#fff;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top))"><button onclick="prtX()" aria-label="إغلاق" style="background:none;border:0;color:#fff;font-size:20px;padding:4px 8px">✕</button><span style="flex:1;font-size:15px">كشف شهر '+mName(m)+'</span><button id="prtB" disabled onclick="prtGo()" style="background:#B59433;color:#fff;border:0;border-radius:9px;padding:8px 12px;font-family:inherit;font-size:14px">🖨️ طباعة / PDF</button></div><div id="prtS" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff"><div style="padding:30px;text-align:center;color:#6E7268">جارٍ تجهيز الكشف…</div></div>';google.script.run.withSuccessHandler(h=>{const s=$('prtS');if(!s)return;window.__prtH=h;s.innerHTML='';const f=document.createElement('iframe');f.id='prtF';f.style.cssText='border:0;width:760px;height:1200px;transform-origin:top right;display:block';s.appendChild(f);f.onload=()=>{try{const H=f.contentDocument.documentElement.scrollHeight;f.style.height=H+'px';const sc=Math.min(1,(s.clientWidth-4)/760);f.style.transform='scale('+sc+')';f.style.marginBottom=Math.round(H*(sc-1))+'px'}catch(e){}const b=$('prtB');if(b)b.disabled=false};f.srcdoc=h}).withFailureHandler(e=>{toast(String(e.message||e).replace(/^Error:\s*/,''),true);prtX()}).apiPrint(K,m)}
+function prtX(){const w=$('prtV');if(w)w.remove()}
+function prtGo(){const h=window.__prtH;if(!h)return;let w=null;try{const u=URL.createObjectURL(new Blob([h.replace('</body>','<script>setTimeout(function(){print()},700)<\/script></body>')],{type:'text/html'}));w=window.open(u,'_blank')}catch(e){}if(!w){const f=$('prtF');try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('الطباعة مش متاحة هنا',true)}}}
 function payM(m,n,amt,pend){
   let q='تأكيد صرف '+num(amt)+' ريال لشهر '+mName(m)+'؟';
   if(pend) q+='\n\nملحوظة: في '+pend+' رد لسه مستني اعتماد ومش داخلين في الصرف ده.';
@@ -664,7 +666,7 @@ function hm2(t){if(!t)return '';let h=+t.slice(0,2);const ap=h>=12?'م':'ص';h=h
 function nowS(){const d=new Date(),p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
 function thumb(f){if(String(f).indexOf('sb:')===0){const p=String(f).slice(3);return /\.(jpe?g|png|webp)$/i.test(p)?SBM.replace('/object/public/','/render/image/public/')+p+'?width=400&resize=contain&quality=60':SBM+p}return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
 function fview(f){if(String(f).indexOf('sb:')===0)return SBM+String(f).slice(3);return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
-const READ_FNS={apiInit:1,apiRoute:1,apiVidGet:1};
+const READ_FNS={apiInit:1,apiRoute:1,apiVidGet:1,apiPrint:1};
 function VA(){return String(K).indexOf('~')>0}   // v34: المدير بيعاين شاشة حد تاني
 function bg(fn,args,ok,fail){if(VA()&&!READ_FNS[fn]){toast('👁️ معاينة بس – الدوسة دي مش بتتسجل',true);setTimeout(()=>{try{hideUndo()}catch(e){}},50);setTimeout(()=>fresh(0,false),600);return}google.script.run.withSuccessHandler(r=>{ok&&ok(r)}).withFailureHandler(e=>{const m=String(e.message||e).replace(/^Error:\s*/,'');fail?fail(m):toast(m,true)})[fn].apply(null,[K].concat(args||[]))}
 function getPos(cb){
