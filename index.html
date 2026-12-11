@@ -337,7 +337,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v50';
+const APPV='v51';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -662,7 +662,7 @@ function UP(){return UD().perms||{}}
 function hm(s){if(!s)return '';const t=s.slice(11,16)||s;let h=+t.slice(0,2);const m=t.slice(3,5);const ap=h>=12?'م':'ص';h=h%12||12;return h+':'+m+' '+ap}
 function hm2(t){if(!t)return '';let h=+t.slice(0,2);const ap=h>=12?'م':'ص';h=h%12||12;return h+':'+t.slice(3,5)+' '+ap}
 function nowS(){const d=new Date(),p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-function thumb(f){if(String(f).indexOf('sb:')===0){const p=String(f).slice(3);return /\.(jpe?g|png|webp)$/i.test(p)?SBM.replace('/object/public/','/render/image/public/')+p+'?width=400&quality=60':SBM+p}return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
+function thumb(f){if(String(f).indexOf('sb:')===0){const p=String(f).slice(3);return /\.(jpe?g|png|webp)$/i.test(p)?SBM.replace('/object/public/','/render/image/public/')+p+'?width=400&resize=contain&quality=60':SBM+p}return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
 function fview(f){if(String(f).indexOf('sb:')===0)return SBM+String(f).slice(3);return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
 const READ_FNS={apiInit:1,apiRoute:1,apiVidGet:1};
 function VA(){return String(K).indexOf('~')>0}   // v34: المدير بيعاين شاشة حد تاني
