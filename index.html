@@ -337,7 +337,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v52';
+const APPV='v53';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -742,7 +742,7 @@ function todayTrips(){
 }
 function thumbsHtml(r,edit){
   const ups=UPQ.filter(q=>q.trip===r.id&&q.st!=='done');
-  const h=(r.ph||[]).map(f=>`<a href="${fview(f)}" target="_blank" style="background-image:url('${thumb(f)}')">${edit?`<button class="x" onclick="event.preventDefault();event.stopPropagation();delMedia('${esc(r.id)}','${esc(f)}')" aria-label="مسح">×</button>`:''}</a>`).join('')+
+  const h=(r.ph||[]).map(f=>`<a href="${fview(f)}" target="_blank" onclick="if(String('${esc(f)}').indexOf('sb:')===0){event.preventDefault();openImg('${esc(f)}')}" style="background-image:url('${thumb(f)}')">${edit?`<button class="x" onclick="event.preventDefault();event.stopPropagation();delMedia('${esc(r.id)}','${esc(f)}')" aria-label="مسح">×</button>`:''}</a>`).join('')+
     (r.vid||[]).map(f=>`<a class="vd" href="${fview(f)}" onclick="event.preventDefault();event.stopPropagation();openVid('${esc(f)}')">فيديو</a>`).join('')+
     ups.map(q=>`<span class="th up ${q.kind==='vid'?'vd':''}" style="${q.url?`background-image:url('${q.url}')`:''}">${q.st==='err'?'ما اترفعش':(q.kind==='vid'?(q.prog||0)+'%':'⏳')}</span>`).join('');
   return h?`<div class="ths">${h}</div>`:'';
@@ -944,7 +944,7 @@ function runUpq(){
 }
 function upOne(q){
   const fin=(ok,fid)=>{UPN=Math.max(0,UPN-1);q.st=ok?'done':'err';if(ok){idbDel(q.k);if(q.kind==='vid'&&fid){try{VCACHE[fid]=URL.createObjectURL(q.file)}catch(e){}}const r=uRec(q.trip),k=q.kind==='vid'?'vid':'ph';const o={};o[k]=(r[k]||[]).concat([fid]);setRec(q.trip,o);if(q.url)URL.revokeObjectURL(q.url)}else toast('ملف ما اترفعش – هتلاقي زرار «إعادة» فوق',true);upDone(q)};
-  if(q.kind==='ph') shrink(q.file,b64=>b64?bg('apiUnlPhoto',[q.trip,b64,'image/jpeg'],fid=>fin(true,fid),()=>fin(false)):fin(false));
+  if(q.kind==='ph') shrink(q.file,b64=>b64?upPhoto(q,b64,fin):fin(false));
   else upVideo(q,fin);
 }
 function shrink(file,cb){
@@ -960,7 +960,7 @@ function upVideo(q,fin){
   const f=q.file, ty=f.type||'video/mp4';
   /* v48: الفيديو بيترفع على Supabase مباشرة */
   if(f.size>50*1024*1024){toast('الفيديو كبير – خليه أقل من 50 ميجا (حوالي دقيقة)',true);return fin(false)}
-  const putIt=(url,fid)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.setRequestHeader('x-upsert','true');
+  const putIt=(url,fid)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.setRequestHeader('x-upsert','true');x.setRequestHeader('cache-control','max-age=31536000');
     x.upload.onprogress=e=>{if(e.lengthComputable){q.prog=Math.min(99,Math.round(e.loaded*100/e.total));if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq()}};
     x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiVidFin',['',q.trip,fid],r=>fin(true,(r&&r.fid)||fid),()=>fin(false));else fin(false)};
     x.onerror=()=>fin(false);x.send(f)};
@@ -1071,6 +1071,7 @@ function openVid(f){
   const play=u=>{if(seq!==VSEQ)return;b.innerHTML='<video controls autoplay playsinline preload="auto"></video>';const v=b.querySelector('video');v.src=u;v.play().catch(()=>{})};
   const drive=()=>{if(seq!==VSEQ)return;b.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen src="https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/preview"></iframe>'};
   if(VCACHE[f])return play(VCACHE[f]);
+  if(String(f).indexOf('sb:')===0){$('vbox').querySelector('.vt span').textContent='🎥 فيديو التنزيل';return play(fview(f))} /* v53: الفيديو بيشتغل على طول وهو بيتحمّل */
   if(VBIG[f])return drive();
   b.innerHTML='<div class="ld" id="vbL">⏳ بيحمّل الفيديو…</div>';
   vFetch(f).then(u=>u?play(u):drive(),()=>drive());
@@ -1453,6 +1454,50 @@ function tripSteps(t){
 }
 
 load();
+</script>
+<script>
+/* ---------- v53 (11 ديسمبر): رفع الصور مباشرة على المخزن + عارض صور جوه التطبيق + إشعارات من Supabase ---------- */
+function upPhoto(q,b64,fin){
+  const old=()=>bg('apiUnlPhoto',[q.trip,b64,'image/jpeg'],fid=>fin(true,fid),()=>fin(false));
+  let blob;try{const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);blob=new Blob([a],{type:'image/jpeg'})}catch(e){return old()}
+  bg('apiPhSign',[q.trip,'image/jpeg'],r=>{
+    const x=new XMLHttpRequest();x.open('PUT',r.url);x.setRequestHeader('Content-Type','image/jpeg');x.setRequestHeader('x-upsert','true');x.setRequestHeader('cache-control','max-age=31536000');
+    x.upload.onprogress=e=>{if(e.lengthComputable){q.prog=Math.min(99,Math.round(e.loaded*100/e.total));if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq()}};
+    x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiPhFin',[q.trip,r.fid],z=>fin(true,(z&&z.fid)||r.fid),()=>fin(false));else old()};
+    x.onerror=()=>old();x.send(blob)},()=>old());
+}
+function openImg(f){
+  const b=$('vbB'),seq=++VSEQ;$('vbox').style.display='flex';try{$('vbox').querySelector('.vt span').textContent='📷 صورة التنزيل'}catch(e){}
+  try{history.pushState({vid:1},'')}catch(e){}
+  b.innerHTML='<div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;height:100%;touch-action:pinch-zoom"><img id="vbI" src="'+thumb(f)+'" style="max-width:100%;max-height:100%;object-fit:contain;filter:blur(1px)"></div>';
+  const full=new Image();full.onload=()=>{if(seq!==VSEQ)return;const i=$('vbI');if(i){i.src=full.src;i.style.filter='none'}};full.src=fview(f);
+}
+(function(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;
+  if(String(K||'').indexOf('~')>0)return;
+  const b64u=x=>{const p='='.repeat((4-x.length%4)%4),s=atob((x+p).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a};
+  const PUBK='BBwi2NP_-wwRqODUMFwOAInmNa2NjyJaNBSWG_hB4CA5JoT5-8eok5UqpJCeIY3aXJctgtVEa9z1NQtoPr9aZyk';
+  async function sub(){
+    const reg=await navigator.serviceWorker.ready, key=b64u(PUBK);
+    let s=await reg.pushManager.getSubscription();
+    if(s){const k=s.options&&s.options.applicationServerKey,a=k?new Uint8Array(k):null;if(!a||a.length!==key.length||a.some((x,i)=>x!==key[i])){await s.unsubscribe().catch(()=>{});s=null}}
+    if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    await new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).apiPushSub(K,s.toJSON()));
+  }
+  function bar(){
+    if(document.getElementById('pbarD'))return;let later=0;try{later=+localStorage.getItem('dyna_push_later')||0}catch(e){}
+    if(Date.now()-later<6*3600*1000)return;
+    const d=document.createElement('div');d.id='pbarD';d.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:60;background:#E2EEF4;color:#2F6F8F;border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px;line-height:1.5';
+    d.innerHTML='<div style="font-size:15px">🔔 إشعارات منظومة الديانة</div><div>يوصلك اعتماد الردود والصرف والردود الجديدة حتى والتطبيق مقفول.</div><div style="display:flex;gap:8px;margin-top:9px"><button id="pdOn" style="flex:1;background:#2F6F8F;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit">فعّل الإشعارات</button><button id="pdLt" style="background:#fff;color:#2F6F8F;border:1px solid #2F6F8F;border-radius:10px;padding:8px 12px;font:inherit">بعدين</button></div>';
+    document.body.appendChild(d);
+    document.getElementById('pdLt').onclick=()=>{d.remove();try{localStorage.setItem('dyna_push_later',Date.now())}catch(e){}};
+    document.getElementById('pdOn').onclick=()=>Notification.requestPermission().then(p=>{d.remove();if(p==='granted')sub().then(()=>toast('تمام، الإشعارات اشتغلت ✓')).catch(e=>toast('مقدرش أفعّل الإشعارات: '+(e.message||e),true));});
+  }
+  setTimeout(()=>{
+    if(Notification.permission==='granted')sub().catch(e=>console.log('push',e));
+    else if(Notification.permission!=='denied'){const ios=/iPhone|iPad/.test(navigator.userAgent);if(!ios||navigator.standalone)bar()}
+  },4000);
+})();
 </script>
 </body>
 </html>
