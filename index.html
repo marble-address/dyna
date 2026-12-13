@@ -337,7 +337,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v54';
+const APPV='v55';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -1309,7 +1309,7 @@ function renderRouteDays(){
 }
 /* v21: خط السير بيظهر فورًا من آخر نسخة محفوظة (أو خريطة فاضية)، والجديد بيتحدّث في الخلفية */
 /* v54: تنزيلات الأيام اللي فاتت (صور/فيديو) بتتجاب عند فتح كارت العميل أو الرد، وتتحفظ على الموبايل */
-const UNLOLD_ALL=false; // false = المدير بس (تجربة) – true = الكل
+const UNLOLD_ALL=true; // false = المدير بس (تجربة) – true = الكل
 const ULOAD={};
 function unlMerge(list){let ch=false;const u=UD();u.unl=u.unl||{};(list||[]).forEach(x=>{if(!x||!x.id)return;const o=u.unl[x.id];if(o&&(o.date===D.today||UPQ.some(q=>q.trip===x.id&&q.st!=='done')))return;x.ph=x.ph||[];x.vid=x.vid||[];if(!o||JSON.stringify(o)!==JSON.stringify(x)){u.unl[x.id]=x;ch=true}});return ch}
 function unlDates(ds,cb){if(!UNLOLD_ALL&&!(D.user.role==='مدير'))return;ds=Array.from(new Set((ds||[]).filter(d=>d&&d!==D.today&&d>='2026-12-08')));let ch=false;const need=[];ds.forEach(d=>{const c=rCache(d);if(c&&unlMerge(c.unl))ch=true;if(!ULOAD[d]){ULOAD[d]=1;need.push(d)}});if(ch&&cb)setTimeout(cb,0);need.forEach(d=>rFetch(d,r=>{if(unlMerge(r&&r.unl)&&cb)cb()}))}
