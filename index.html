@@ -337,7 +337,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v53';
+const APPV='v54';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -597,7 +597,7 @@ function openTrip(id){
    <div class="hist">${t.type} | ${t.kind} | ${t.count} رد × ${t.price===''?'؟':t.price} = <b>${num(t.amount)} ريال</b><br>
    ${t.so?'SO: '+esc(t.so)+'<br>':''}${t.notes?'ملاحظات: '+esc(t.notes)+'<br>':''}
    الحالة: <span class="tag s-${t.status}">${t.status}</span></div>
-   ${safe(()=>tripSteps(t),'السجل')||''}</div>`;
+   ${safe(()=>tripSteps(t),'السجل')||''}${(()=>{const r=uRec(t.id);return (r.ph||[]).length||(r.vid||[]).length?'<div class="mini">'+thumbsHtml(r,false)+'</div>':''})()}</div>`;
   if(p.approve&&t.status==='جديد') h+=`<div class="act"><button class="ok" onclick="setSt(['${esc(t.id)}'],'معتمد')">✅ اعتماد</button><button class="no" onclick="rejectOne('${esc(t.id)}')">✖ رفض</button></div>`;
   if(p.approve&&(t.status==='معتمد'||t.status==='مرفوض')) h+=`<div class="act"><button onclick="setSt(['${esc(t.id)}'],'جديد')">↩ رجّعه جديد</button></div>`;
   if(canEdit(t)) h+=`<div class="act"><button onclick="editTrip('${esc(t.id)}')">✏️ تعديل</button>${canDel(t)?`<button class="no" onclick="delTrip('${esc(t.id)}')">🗑 مسح</button>`:''}</div>`;
@@ -606,6 +606,7 @@ function openTrip(id){
   if(UP().act||UP().view) h+=`<div class="act"><button onclick="openCus('${esc(t.to)}')">📍 كارت العميل</button></div>`;
   h+=`<button class="big light" onclick="closeM()">قفل</button>`;
   $('mbox').innerHTML=h;$('modal').style.display='flex';
+  const ttl=mTitle();unlDates([t.date],()=>{if($('modal').style.display==='flex'&&mTitle()===ttl)openTrip(id)});
 }
 function editTrip(id){const t=D.trips.find(x=>x.id===id);renderForm($('mbox'),t)}
 function delTrip(id){if(confirm('تمسح الرد '+id+'؟'))call('apiDeleteTrip',[id],r=>{closeM();setData(r);toast('اتمسح')})}
@@ -1307,6 +1308,12 @@ function renderRouteDays(){
     <input type="date" value="${RDATE}" max="${t}" onchange="loadRoute(this.value)" style="width:auto;padding:6px 10px;font-size:14px;border-radius:20px">`;
 }
 /* v21: خط السير بيظهر فورًا من آخر نسخة محفوظة (أو خريطة فاضية)، والجديد بيتحدّث في الخلفية */
+/* v54: تنزيلات الأيام اللي فاتت (صور/فيديو) بتتجاب عند فتح كارت العميل أو الرد، وتتحفظ على الموبايل */
+const UNLOLD_ALL=false; // false = المدير بس (تجربة) – true = الكل
+const ULOAD={};
+function unlMerge(list){let ch=false;const u=UD();u.unl=u.unl||{};(list||[]).forEach(x=>{if(!x||!x.id)return;const o=u.unl[x.id];if(o&&(o.date===D.today||UPQ.some(q=>q.trip===x.id&&q.st!=='done')))return;x.ph=x.ph||[];x.vid=x.vid||[];if(!o||JSON.stringify(o)!==JSON.stringify(x)){u.unl[x.id]=x;ch=true}});return ch}
+function unlDates(ds,cb){if(!UNLOLD_ALL&&!(D.user.role==='مدير'))return;ds=Array.from(new Set((ds||[]).filter(d=>d&&d!==D.today&&d>='2026-12-08')));let ch=false;const need=[];ds.forEach(d=>{const c=rCache(d);if(c&&unlMerge(c.unl))ch=true;if(!ULOAD[d]){ULOAD[d]=1;need.push(d)}});if(ch&&cb)setTimeout(cb,0);need.forEach(d=>rFetch(d,r=>{if(unlMerge(r&&r.unl)&&cb)cb()}))}
+function mTitle(){return (($('mbox')&&$('mbox').querySelector('h4'))||{}).textContent||''}
 function rKey(d){return 'dyna_route_'+BASE+'_'+d}
 function rCache(d){try{return JSON.parse(localStorage.getItem(rKey(d))||'null')}catch(e){return null}}
 function rSave(d,r){try{localStorage.setItem(rKey(d),JSON.stringify(r))}catch(e){}}
@@ -1399,10 +1406,16 @@ function renderCusList(){
 }
 
 /* ---------- كارت العميل ---------- */
+function cusHist(name){
+  const hist=Object.values(UD().unl||{}).filter(u=>(u.cus||'')===name&&u.st).sort((a,b)=>(b.dAt||b.aAt||b.sAt||'').localeCompare(a.dAt||a.aAt||a.sAt||''));
+  return `
+   <h3>سجل التنزيلات <span style="font-size:12px;color:#666;font-weight:normal">(${hist.length})</span></h3>
+   ${hist.length?hist.map(u=>{const t=D.trips.find(x=>x.id===u.id)||{};return `<div class="ucard"><div class="hd"><span style="font-size:13px">${u.dAt?dName(u.dAt.slice(0,10))+' – '+hm(u.dAt):(UST[u.st]||UST[''])[0]}</span><b style="color:var(--g);font-size:13px">${esc(t.so||u.id)}</b></div>${flagHtml(u)}${thumbsHtml(u,false)}${u.note?`<div style="font-size:12px;color:#555;margin-top:6px">${esc(u.note)}</div>`:''}</div>`}).join(''):'<div class="empty">لسه مفيش تنزيلات متسجلة للعميل ده</div>'}
+`;
+}
 function openCus(name){
   if(!name)return; PROOF=null;
   const c=(UD().cus||{})[name]||{name:name,notes:'',lat:''}, has=c.lat!==''&&c.lat!==undefined;
-  const hist=Object.values(UD().unl||{}).filter(u=>(u.cus||'')===name&&u.st).sort((a,b)=>(b.dAt||b.aAt||b.sAt||'').localeCompare(a.dAt||a.aAt||a.sAt||''));
   const can=UP().notes;
   $('mbox').innerHTML=`<h4>كارت العميل – ${esc(name)}</h4>
    ${has?`<div class="map s" id="cMap"></div><div class="row2" style="align-items:center;margin-bottom:10px"><div class="note" style="margin:0">الموقع اتحفظ ${c.at?'في '+esc(c.at.slice(0,10)):'من أول تنزيل'}</div>
@@ -1411,11 +1424,11 @@ function openCus(name){
    <div class="card"><div style="color:var(--g);font-size:15px;font-weight:bold">ملاحظات ثابتة للتنزيل</div>
      ${can?`<textarea id="cNotes" placeholder="مثلاً: التنزيل من البوابة الخلفية – اتصل قبل الوصول">${esc(c.notes||'')}</textarea><button class="ubtn o" onclick="saveCusNotes('${esc(name)}')">حفظ الملاحظات</button>`
        :`<div style="font-size:14px;margin-top:4px;white-space:pre-line">${esc(c.notes||'لا يوجد')}</div>`}</div>
-   <h3>سجل التنزيلات <span style="font-size:12px;color:#666;font-weight:normal">(${hist.length})</span></h3>
-   ${hist.length?hist.map(u=>{const t=D.trips.find(x=>x.id===u.id)||{};return `<div class="ucard"><div class="hd"><span style="font-size:13px">${u.dAt?dName(u.dAt.slice(0,10))+' – '+hm(u.dAt):(UST[u.st]||UST[''])[0]}</span><b style="color:var(--g);font-size:13px">${esc(t.so||u.id)}</b></div>${flagHtml(u)}${thumbsHtml(u,false)}${u.note?`<div style="font-size:12px;color:#555;margin-top:6px">${esc(u.note)}</div>`:''}</div>`}).join(''):'<div class="empty">لسه مفيش تنزيلات متسجلة للعميل ده</div>'}
+   <div id="cHist">${cusHist(name)}</div>
    ${has&&D.user.role==='مدير'?`<button class="big light" onclick="resetCusLoc('${esc(name)}')">مسح موقع العميل (يتحفظ من التنزيل الجاي)</button>`:''}
    <button class="big light" onclick="closeM()">قفل</button>`;
   $('modal').style.display='flex';
+  unlDates(D.trips.filter(t=>t.to===name).map(t=>t.date),()=>{if($('modal').style.display==='flex'&&mTitle()==='كارت العميل – '+name&&$('cHist'))$('cHist').innerHTML=cusHist(name)});
   if(has)loadLeaflet(()=>{const m=mkMap($('cMap'),'cus');m.setView([c.lat,c.lng],16);mk(c.lat,c.lng,'','').addTo(m)});
 }
 function saveCusNotes(name){const n=$('cNotes').value;const cs=UD().cus=UD().cus||{};cs[name]=Object.assign(cs[name]||{name:name,lat:''},{notes:n});toast('💾 اتحفظت');bg('apiCusNotes',[name,n])}
