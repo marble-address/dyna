@@ -128,6 +128,7 @@
   .jt .js.bad .jd{background:var(--red);border-color:var(--red)}
   .jt .ex .jx{font-size:12px;color:#666}
   .dnow{background:#fff;border:1.5px solid var(--g);border-radius:14px;padding:11px 13px;margin-bottom:10px}
+  .seen .r{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--beige);font-size:14px;color:#222}.seen .r:last-child{border-bottom:0}.seen .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#B3B3B3;margin-left:6px}.seen .on .dot{background:#1D9E75}.seen .rl{color:#888;font-size:12px}.seen .tm{color:#666;font-size:13px}.seen .on .tm{color:#085041}
   .dnow .h{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#777;margin-bottom:7px}
   .dnow .m{display:flex;align-items:center;gap:10px}.dnow .ic{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
   .dnow .t1{font-size:16px;color:#222}.dnow .t2{font-size:13px;margin-top:2px}.dnow .ad{font-size:12px;color:#666;margin-top:8px;line-height:1.5}
@@ -245,6 +246,7 @@
 <!-- التنزيل (السواق) -->
 <div class="view" id="v-unl">
   <div id="dnowU"></div>
+  <div id="seenU"></div>
   <div id="attBox"></div>
   <div id="earn"></div>
   <button class="newbtn" id="newTrip" onclick="openNewTrip()">🚚 ابدأ رحلة جديدة</button>
@@ -257,6 +259,7 @@
 <!-- خط السير (المدير / المستودع / المالية / المتابعة) -->
 <div class="view" id="v-tod">
   <div id="dnowT"></div>
+  <div id="seenT"></div>
   <div id="todAtt"></div>
   <h3 id="todTitle">ردود اليوم</h3>
   <div id="todList"></div>
@@ -337,7 +340,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v55';
+const APPV='v56';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -1112,11 +1115,41 @@ function truckInfo(){
     }).catch(()=>{if(RTRUCK&&RTRUCK.isPopupOpen())RTRUCK.setPopupContent(box('مش قادر يجيب العنوان دلوقتي'))});
 }
 
+/* ---------- v56: «آخر ظهور» – كل تليفون فاتح التطبيق بيبلّغ السيرفر كل دقيقة، والمدير بس بيشوف القائمة ---------- */
+const SBU='https://ltibzubgyvprwgrwntnn.supabase.co/rest/v1/rpc/', SBK='sb_publishable_jsQ5JeMhLnNVEVkhBXAgTQ_F6gGFuZI';
+function sbRpc(fn,body){return fetch(SBU+fn,{method:'POST',keepalive:true,headers:{'apikey':SBK,'Content-Type':'application/json'},body:JSON.stringify(body)})}
+let SEENP=0;
+function seenPing(){try{if(document.hidden||!K||Date.now()-SEENP<50000)return;SEENP=Date.now();const ua=navigator.userAgent||'';sbRpc('dyna_ping',{k:K,dev:/iPhone|iPad/.test(ua)?'آيفون':/Android/.test(ua)?'أندرويد':'كمبيوتر'}).catch(()=>{})}catch(e){}}
+seenPing(); setInterval(seenPing,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){SEENP=0;seenPing();if(VIEW==='tod'||VIEW==='unl')seenLoad()}});
+let SEEN=null,SEENAT=0,SEENT=null;
+function seenEl(){return $(VIEW==='tod'?'seenT':'seenU')}
+function seenLoad(){
+  if(!MGR())return; seenDraw();
+  if(Date.now()-SEENAT<20000)return; SEENAT=Date.now();
+  sbRpc('dyna_seen',{k:K}).then(r=>r.json()).then(r=>{if(Array.isArray(r)){SEEN=r;seenDraw()}}).catch(()=>{});
+  if(!SEENT)SEENT=setInterval(()=>{if(!document.hidden&&(VIEW==='tod'||VIEW==='unl')&&MGR()){SEENAT=0;seenLoad()}},60000);
+}
+function seenAgo(t){
+  if(!t)return 'لسه ما فتحش التطبيق';
+  const d=new Date(t), m=Math.floor((Date.now()-d)/60000);
+  if(m<3)return 'متصل الآن'; if(m<60)return 'منذ '+m+' د';
+  const ksa=x=>new Date(x.getTime()+3*3600000).toISOString(), k=ksa(d), hm=hm2(k.slice(11,16)), td=ksa(new Date()).slice(0,10), yd=ksa(new Date(Date.now()-864e5)).slice(0,10);
+  return k.slice(0,10)===td?'اليوم '+hm:k.slice(0,10)===yd?'أمس '+hm:k.slice(8,10)+'/'+k.slice(5,7)+' '+hm;
+}
+function seenDraw(){
+  ['seenT','seenU'].forEach(i=>{const x=$(i);if(x&&x!==seenEl())x.innerHTML=''});
+  const el=seenEl(); if(!el)return; if(!MGR()){el.innerHTML='';return}
+  const me=D.user.name, L=(SEEN||[]).filter(u=>u.name&&u.name!==me&&u.name.indexOf('(تجربة)')<0);
+  el.innerHTML=`<div class="dnow seen"><div class="h"><span>آخر ظهور على التطبيق</span><span>${SEEN?'↻ كل دقيقة':'⏳ بيحدّث…'}</span></div>
+   ${L.map(u=>{const a=seenAgo(u.last_seen),on=a==='متصل الآن';return `<div class="r${on?' on':''}"><span><span class="dot"></span>${esc(u.name)} <span class="rl">${esc(u.role||'')}</span></span><span class="tm">${a}${u.last_dev&&!on&&u.last_seen?' · '+esc(u.last_dev):''}</span></div>`}).join('')}</div>`;
+}
 /* ---------- v46: «مكان الديانة الآن» أول شاشة «اليوم» – للمدير (محمود) والمتابعة (أحمد كامل) والمستودع (أكرم) ---------- */
 let DN=null,DNT=null,DNAT=0;
 function DNV(){return !!(D&&D.user&&(MGR()||(TODV()&&['متابعة','مستودع'].indexOf(D.user.role)>=0)))}
 function dnEl(){return $(VIEW==='tod'?'dnowT':'dnowU')}
 function renderDNow(){
+  try{seenLoad()}catch(e){}
   if(!DNV())return;
   if(!DN)DN=rCache(D.today);
   dnDraw();
