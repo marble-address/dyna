@@ -1131,7 +1131,7 @@ function seenLoad(){
   if(!SEENT)SEENT=setInterval(()=>{if(!document.hidden&&(VIEW==='tod'||VIEW==='unl')&&MGR()){SEENAT=0;seenLoad()}},60000);
 }
 function seenAgo(t){
-  if(!t)return 'لسه ما فتحش التطبيق';
+  if(!t)return 'لسه ما ظهرش من وقت التفعيل';
   const d=new Date(t), m=Math.floor((Date.now()-d)/60000);
   if(m<3)return 'متصل الآن'; if(m<60)return 'منذ '+m+' د';
   const ksa=x=>new Date(x.getTime()+3*3600000).toISOString(), k=ksa(d), hm=hm2(k.slice(11,16)), td=ksa(new Date()).slice(0,10), yd=ksa(new Date(Date.now()-864e5)).slice(0,10);
