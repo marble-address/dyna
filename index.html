@@ -668,7 +668,7 @@ function UP(){return UD().perms||{}}
 function hm(s){if(!s)return '';const t=s.slice(11,16)||s;let h=+t.slice(0,2);const m=t.slice(3,5);const ap=h>=12?'م':'ص';h=h%12||12;return h+':'+m+' '+ap}
 function hm2(t){if(!t)return '';let h=+t.slice(0,2);const ap=h>=12?'م':'ص';h=h%12||12;return h+':'+t.slice(3,5)+' '+ap}
 function nowS(){const d=new Date(),p=n=>('0'+n).slice(-2);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-var NOTX_ALL=false;/* 18 ديسمبر: من غير تحويل صور Supabase (تخطّى الباقة) — تجربة على شاشة المدير الأول */function NOTX(){try{return NOTX_ALL||!!(typeof D!=='undefined'&&D&&D.user&&D.user.role==='admin')}catch(e){return NOTX_ALL}}
+var NOTX_ALL=true;/* 18 ديسمبر: من غير تحويل صور Supabase (تخطّى الباقة) — تجربة على شاشة المدير الأول */function NOTX(){try{return NOTX_ALL||!!(typeof D!=='undefined'&&D&&D.user&&D.user.role==='admin')}catch(e){return NOTX_ALL}}
 function thumb(f){if(String(f).indexOf('sb:')===0){const p=String(f).slice(3);return (!NOTX()&&/\.(jpe?g|png|webp)$/i.test(p))?SBM.replace('/object/public/','/render/image/public/')+p+'?width=400&resize=contain&quality=60':SBM+p}return 'https:\/\/drive.google.com/thumbnail?id='+encodeURIComponent(f)+'&sz=w400'}
 function fview(f){if(String(f).indexOf('sb:')===0)return SBM+String(f).slice(3);return 'https:\/\/drive.google.com/file/d/'+encodeURIComponent(f)+'/view'}
 const READ_FNS={apiInit:1,apiRoute:1,apiVidGet:1,apiPrint:1};
