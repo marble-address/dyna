@@ -162,6 +162,17 @@
   .tl i{font-style:normal;width:62px;flex:0 0 62px;color:var(--g)}
   .flag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#F9DCDC;color:var(--red);margin-top:4px}
   .okf{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--lg);color:var(--g);margin-top:4px}
+  .uf{background:#fff;border:1.5px solid #E7B9B4;border-radius:14px;padding:12px;margin-bottom:10px}
+  .uf h5{margin:0 0 4px;font-size:15px;font-weight:normal;color:var(--red)}
+  .uf .g{border-top:1px solid #eee;padding-top:9px;margin-top:9px}
+  .uf .gh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+  .uf .gs{font-size:12px;color:#777;margin-top:2px}
+  .uf .f{display:flex;align-items:center;gap:9px;margin-top:8px}
+  .uf .pv{width:50px;height:50px;flex:none;border:0;border-radius:9px;background:#5b5446 center/cover no-repeat;color:#fff;font-size:18px}
+  .uf .fi{flex:1;min-width:0;font-size:13px;line-height:1.5}.uf .fi small{display:block;color:var(--red);font-size:12px}
+  .uf button.b{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:9px;padding:7px 10px;font-size:13px;flex:none}
+  .uf button.d{border-color:#ccc;color:#777}
+  .ufl{display:inline-block;background:#FBE3E1;color:var(--red);border-radius:8px;padding:2px 8px;font-size:12px;margin-top:4px}
   .qbar{background:#FFF3CC;color:var(--yel);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}
 .truck{font-size:22px;width:36px;height:36px;line-height:36px;text-align:center;background:#fff;border:2px solid var(--g);border-radius:50%;box-shadow:0 2px 6px #0004}
   .whm{background:#B59433;color:#fff;border:2px solid #fff;border-radius:16px;padding:3px 9px;font-size:13px;font-family:Arial;white-space:nowrap;box-shadow:0 2px 6px #0004;display:inline-block}
@@ -340,7 +351,7 @@ const ST = ['الكل','جديد','معتمد','مدفوع','مرفوض'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
-const APPV='v56';
+const APPV='v58';
 // حماية: لو جزء من الشاشة وقع، الباقي يكمل عادي ويظهر تنبيه صغير بدل الشاشة البيضا
 let SAFE_ERR=0;
 function safe(f,name){try{return f()}catch(e){try{console.error(name,e)}catch(x){}if(Date.now()-SAFE_ERR>8000){SAFE_ERR=Date.now();try{toast('جزء من الشاشة ما اتعرضش ('+name+') – دوس ↻',true)}catch(x){}}}}
@@ -572,7 +583,7 @@ function tripHtml(t,opts){
     ${opts.chk?`<input type="checkbox" class="chk" ${SEL[t.id]?'checked':''} onclick="event.stopPropagation();SEL['${esc(t.id)}']=this.checked">`:''}
     <div class="m"><div class="r1">${esc(t.from)} ← ${esc(t.to)}</div>
       <div class="r2"><span class="tp">${t.type}</span>${t.kind==='خارجي'?'<span class="tp ext">خارجي</span>':''}${t.so?'<b style="color:var(--g)">'+esc(t.so)+'</b> – ':'<span style="color:var(--red)">بدون SO</span> – '}${esc(t.id)}${opts.day?' – '+dName(t.date):''}${t.notes?' – '+esc(t.notes):''}</div>
-      <span class="tag s-${t.status}">${t.status}</span></div>
+      <span class="tag s-${t.status}">${t.status}</span>${upFlag(t.id)}</div>
     <div class="amt">${t.count} رد<b>${t.kind==='خارجي'&&t.price===''?'؟':num(t.amount)}</b></div></div>`;
 }
 function renderList(){
@@ -600,7 +611,7 @@ function openTrip(id){
    <div class="hist">${t.type} | ${t.kind} | ${t.count} رد × ${t.price===''?'؟':t.price} = <b>${num(t.amount)} ريال</b><br>
    ${t.so?'SO: '+esc(t.so)+'<br>':''}${t.notes?'ملاحظات: '+esc(t.notes)+'<br>':''}
    الحالة: <span class="tag s-${t.status}">${t.status}</span></div>
-   ${safe(()=>tripSteps(t),'السجل')||''}${(()=>{const r=uRec(t.id);return (r.ph||[]).length||(r.vid||[]).length?'<div class="mini">'+thumbsHtml(r,false)+'</div>':''})()}</div>`;
+   ${safe(()=>tripSteps(t),'السجل')||''}${(()=>{const r=uRec(t.id);return ((r.ph||[]).length||(r.vid||[]).length||UPQ.some(q=>q.trip===t.id&&q.st!=='done')?'<div class="mini">'+thumbsHtml(r,false)+'</div>':'')+upFlag(t.id)})()}</div>`;
   if(p.approve&&t.status==='جديد') h+=`<div class="act"><button class="ok" onclick="setSt(['${esc(t.id)}'],'معتمد')">✅ اعتماد</button><button class="no" onclick="rejectOne('${esc(t.id)}')">✖ رفض</button></div>`;
   if(p.approve&&(t.status==='معتمد'||t.status==='مرفوض')) h+=`<div class="act"><button onclick="setSt(['${esc(t.id)}'],'جديد')">↩ رجّعه جديد</button></div>`;
   if(canEdit(t)) h+=`<div class="act"><button onclick="editTrip('${esc(t.id)}')">✏️ تعديل</button>${canDel(t)?`<button class="no" onclick="delTrip('${esc(t.id)}')">🗑 مسح</button>`:''}</div>`;
@@ -923,21 +934,46 @@ function pickMedia(inp,kind0){
   if(!PROOF)return; const id=PROOF.id;
   Array.from(inp.files||[]).forEach(f0=>{
     const f=f0, kind=kind0==='auto'?(/^video/.test(f.type)?'vid':'ph'):kind0;
-    if(kind==='vid'&&f.size>400*1024*1024){toast('الفيديو كبير قوي – خليه حوالي دقيقة',true);return}
+    if(kind==='vid'&&f.size>UPMAX){toast('الفيديو '+Math.round(f.size/1048576)+' ميجا والحد 50 – صوّره من زرار «صوّر فيديو» جوه التطبيق',true);return}
     const q={k:Date.now()+'_'+Math.random().toString(36).slice(2,7),trip:id,kind:kind,file:f,st:'wait',prog:0,url:kind==='ph'?URL.createObjectURL(f):''};
     UPQ.push(q); idbPut(q);
   });
   inp.value=''; refreshThumbs(); runUpq();
 }
-function renderUpq(){
-  const n=UPQ.filter(q=>q.st==='wait'||q.st==='up').length, e=UPQ.filter(q=>q.st==='err').length;
-  const el=$('upq'); if(!el)return;
-  el.innerHTML=n||e?`<div class="qbar">${n?'⏳ جاري رفع '+n+' ملف…':''}${e?` ${e} ملف ما اترفعش <button class="tp" style="border:0" onclick="retryUpq()">إعادة</button>`:''}</div>`:'';
+/* v58: كل ملف ما اترفعش بيبان تبع أنهي رد، وسببه إيه، وزراره جنبه */
+const UPMAX=50*1024*1024;
+function upErr(id){return UPQ.filter(q=>q.st==='err'&&(!id||q.trip===id))}
+function upPerm(q){return (q.kind==='vid'&&q.file&&q.file.size>UPMAX)||/مش موجود/.test(q.err||'')}
+function upWhy(q){
+  if(q.kind==='vid'&&q.file&&q.file.size>UPMAX)return 'الفيديو أكبر من 50 ميجا – صوّره تاني من كاميرا التطبيق';
+  return q.err||'الرفع ما كملش';
 }
-window.addEventListener('online',()=>{try{if(UPQ.some(q=>q.st==='err'))retryUpq()}catch(e){}});
-document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='visible'&&UPQ.some(q=>q.st==='err'))retryUpq()}catch(e){}});
-function retryUpq(){UPQ.forEach(q=>{if(q.st==='err'){q.st='wait';q.prog=0}});runUpq()}
-function upDone(q){renderUpq();if(PROOF&&PROOF.id===q.trip)refreshThumbs();else if(VIEW==='unl'&&$('modal').style.display!=='flex')renderUnl();runUpq()}
+function upName(id){const t=D.trips.find(x=>x.id===id);return t?t.from+' ← '+t.to:'رد '+id}
+function upFlag(id){const n=upErr(id).length;return n?`<div class="ufl">⚠️ ${n} ملف ما اترفعش</div>`:''}
+function renderUpq(){
+  const el=$('upq'); if(!el||!D)return;
+  const n=UPQ.filter(q=>q.st==='wait'||q.st==='up').length, er=upErr(), g={};
+  er.forEach(q=>{(g[q.trip]=g[q.trip]||[]).push(q)});
+  const sz=q=>q.file&&q.file.size?(q.file.size>=1048576?(q.file.size/1048576).toFixed(0)+' ميجا':Math.ceil(q.file.size/1024)+' ك.ب'):'';
+  el.innerHTML=(n?`<div class="qbar">⏳ جاري رفع ${n} ملف…</div>`:'')+(er.length?`<div class="uf"><div class="gh"><h5>⚠️ ${er.length} ملف ما اترفعش</h5>${er.some(q=>!upPerm(q))?'<button class="b" onclick="retryUpq()">إعادة الكل</button>':''}</div>
+   ${Object.keys(g).sort().reverse().map(id=>{const t=D.trips.find(x=>x.id===id);return `<div class="g"><div class="gh"><span>${esc(upName(id))}</span>${t?`<button class="b" onclick="openProof('${esc(id)}')">افتح الرد</button>`:''}</div>
+     <div class="gs">${t?dName(t.date)+' – '+esc(t.type)+' – '+esc(t.so||''):'الرد ده مش موجود في القايمة'} – ${esc(id)}</div>
+     ${g[id].map(q=>`<div class="f"><button class="pv" ${q.url?`style="background-image:url('${q.url}')"`:''} onclick="upView('${q.k}')" aria-label="عرض">${q.kind==='vid'?'▶':''}</button><div class="fi">${q.kind==='vid'?'فيديو':'صورة'}${sz(q)?' – '+sz(q):''}<small>${esc(upWhy(q))}</small></div>${upPerm(q)?'':`<button class="b" onclick="retryUpq('${q.k}')">إعادة</button>`}<button class="b d" onclick="upDel('${q.k}')">حذف</button></div>`).join('')}</div>`}).join('')}</div>`:'');
+}
+function upView(k){
+  const q=UPQ.find(x=>x.k===k); if(!q||!q.file)return; const u=URL.createObjectURL(q.file);
+  $('mbox').innerHTML=`<h4>${esc(upName(q.trip))}</h4>${q.kind==='vid'?`<video src="${u}" controls playsinline autoplay style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video>`:`<img src="${u}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px">`}<button class="big light" onclick="closeM()">قفل</button>`;
+  $('modal').style.display='flex';
+}
+function upDel(k){
+  const q=UPQ.find(x=>x.k===k); if(!q||q.st!=='err')return;
+  if(!confirm('الملف ده لسه ما وصلش للسيرفر. تحذفه نهائي من قايمة الرفع؟'))return;
+  UPQ=UPQ.filter(x=>x!==q); idbDel(k); if(q.url)URL.revokeObjectURL(q.url); renderUpq(); renderList(); if(VIEW==='unl')renderUnl();
+}
+window.addEventListener('online',()=>{try{if(upErr().length)retryUpq()}catch(e){}});
+document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='visible'&&upErr().length)retryUpq()}catch(e){}});
+function retryUpq(k){UPQ.forEach(q=>{if(q.st==='err'&&!upPerm(q)&&(!k||q.k===k)){q.st='wait';q.prog=0;q.err=''}});runUpq()}
+function upDone(q){renderUpq();safe(renderList,'الردود');if(PROOF&&PROOF.id===q.trip)refreshThumbs();else if(VIEW==='unl'&&$('modal').style.display!=='flex')renderUnl();runUpq()}
 function runUpq(){
   renderUpq();
   while(UPN<2){
@@ -948,8 +984,8 @@ function runUpq(){
   }
 }
 function upOne(q){
-  const fin=(ok,fid)=>{UPN=Math.max(0,UPN-1);q.st=ok?'done':'err';if(ok){idbDel(q.k);if(q.kind==='vid'&&fid){try{VCACHE[fid]=URL.createObjectURL(q.file)}catch(e){}}const r=uRec(q.trip),k=q.kind==='vid'?'vid':'ph';const o={};o[k]=(r[k]||[]).concat([fid]);setRec(q.trip,o);if(q.url)URL.revokeObjectURL(q.url)}else toast('ملف ما اترفعش – هتلاقي زرار «إعادة» فوق',true);upDone(q)};
-  if(q.kind==='ph') shrink(q.file,b64=>b64?upPhoto(q,b64,fin):fin(false));
+  const fin=(ok,fid)=>{UPN=Math.max(0,UPN-1);q.st=ok?'done':'err';if(ok){idbDel(q.k);if(q.kind==='vid'&&fid){try{VCACHE[fid]=URL.createObjectURL(q.file)}catch(e){}}const r=uRec(q.trip),k=q.kind==='vid'?'vid':'ph';const o={};o[k]=(r[k]||[]).concat([fid]);setRec(q.trip,o);if(q.url)URL.revokeObjectURL(q.url)}else toast('ما اترفعش: '+(q.kind==='vid'?'فيديو':'صورة')+' رد «'+upName(q.trip)+'»',true);upDone(q)};
+  if(q.kind==='ph') shrink(q.file,b64=>b64?upPhoto(q,b64,fin):(q.err='الصورة مش مقروءة من التليفون',fin(false)));
   else upVideo(q,fin);
 }
 function shrink(file,cb){
@@ -964,12 +1000,13 @@ function shrink(file,cb){
 function upVideo(q,fin){
   const f=q.file, ty=f.type||'video/mp4';
   /* v48: الفيديو بيترفع على Supabase مباشرة */
-  if(f.size>50*1024*1024){toast('الفيديو كبير – خليه أقل من 50 ميجا (حوالي دقيقة)',true);return fin(false)}
+  if(f.size>UPMAX)return fin(false);
+  const bad=m=>{q.err=String(m||'');fin(false)};
   const putIt=(url,fid)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',ty);x.setRequestHeader('x-upsert','true');x.setRequestHeader('cache-control','max-age=31536000');
     x.upload.onprogress=e=>{if(e.lengthComputable){q.prog=Math.min(99,Math.round(e.loaded*100/e.total));if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq()}};
-    x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiVidFin',['',q.trip,fid],r=>fin(true,(r&&r.fid)||fid),()=>fin(false));else fin(false)};
-    x.onerror=()=>fin(false);x.send(f)};
-  bg('apiVidSign',[q.trip,ty,f.size],r=>putIt(r.url,r.fid),()=>fin(false));
+    x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiVidFin',['',q.trip,fid],r=>fin(true,(r&&r.fid)||fid),bad);else bad('المخزن رفض الملف ('+x.status+')')};
+    x.onerror=()=>bad('النت قطع وقت الرفع');x.send(f)};
+  bg('apiVidSign',[q.trip,ty,f.size],r=>putIt(r.url,r.fid),bad);
   return;
   if(q.tok&&!q.su) return upRelay(q,q.tok,fin);       // فيديو قديم بدأ بالطريقة القديمة – يكمّل بيها
   if(q.su) return upDirect(q,fin);
@@ -1032,8 +1069,8 @@ function idbResume(){
   if(IDBLOADED||VA())return;IDBLOADED=true;
   idb(db=>{try{const rq=db.transaction('q','readonly').objectStore('q').getAll();rq.onsuccess=()=>{
     const have=new Set(UPQ.map(x=>x.k));let n=0;
-    (rq.result||[]).forEach(x=>{if(have.has(x.k)||x.who!==K||!x.file)return;UPQ.push({k:x.k,trip:x.trip,kind:x.kind,file:x.file,tok:x.tok,su:x.su||'',off:x.off,st:'wait',prog:x.off&&x.file.size?Math.round(x.off*100/x.file.size):0,url:x.kind==='ph'?URL.createObjectURL(x.file):''});n++});
-    if(n){toast('⏳ بيكمّل رفع '+n+' ملف');runUpq()}
+    (rq.result||[]).forEach(x=>{if(have.has(x.k)||x.who!==K||!x.file)return;UPQ.push({k:x.k,trip:x.trip,kind:x.kind,file:x.file,tok:x.tok,su:x.su||'',off:x.off,st:x.kind==='vid'&&x.file.size>UPMAX?'err':'wait',prog:x.off&&x.file.size?Math.round(x.off*100/x.file.size):0,url:x.kind==='ph'?URL.createObjectURL(x.file):''});if(UPQ[UPQ.length-1].st==='wait')n++});
+    renderUpq();safe(renderList,'الردود');if(n){toast('⏳ بيكمّل رفع '+n+' ملف');runUpq()}
   }}catch(e){}});
 }
 
@@ -1505,12 +1542,12 @@ load();
 <script>
 /* ---------- v53 (11 ديسمبر): رفع الصور مباشرة على المخزن + عارض صور جوه التطبيق + إشعارات من Supabase ---------- */
 function upPhoto(q,b64,fin){
-  const old=()=>bg('apiUnlPhoto',[q.trip,b64,'image/jpeg'],fid=>fin(true,fid),()=>fin(false));
+  const old=()=>bg('apiUnlPhoto',[q.trip,b64,'image/jpeg'],fid=>fin(true,fid),m=>{q.err=String(m||'');fin(false)});
   let blob;try{const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);blob=new Blob([a],{type:'image/jpeg'})}catch(e){return old()}
   bg('apiPhSign',[q.trip,'image/jpeg'],r=>{
     const x=new XMLHttpRequest();x.open('PUT',r.url);x.setRequestHeader('Content-Type','image/jpeg');x.setRequestHeader('x-upsert','true');x.setRequestHeader('cache-control','max-age=31536000');
     x.upload.onprogress=e=>{if(e.lengthComputable){q.prog=Math.min(99,Math.round(e.loaded*100/e.total));if(PROOF&&PROOF.id===q.trip)refreshThumbs();else renderUpq()}};
-    x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiPhFin',[q.trip,r.fid],z=>fin(true,(z&&z.fid)||r.fid),()=>fin(false));else old()};
+    x.onload=()=>{if(x.status>=200&&x.status<300)bg('apiPhFin',[q.trip,r.fid],z=>fin(true,(z&&z.fid)||r.fid),m=>{q.err=String(m||'');fin(false)});else old()};
     x.onerror=()=>old();x.send(blob)},()=>old());
 }
 function openImg(f){
